@@ -18,6 +18,7 @@ import { defaultAllowance, spendText } from "../../company/allowance";
 import { providerName } from "../../company/ModelChoice";
 import { customerView, tokens } from "../../company/audience";
 import { approvedBusinessProfile, recommendationsForProfile, setupForProfile, type OnboardingProps } from "../company";
+import { heard } from "./heard";
 import "./onboarding.css";
 
 const labels: Record<string, string> = {
@@ -55,8 +56,6 @@ function save(next: Saved) {
     /* Onboarding still works; a reload may ask the needs question again. */
   }
 }
-const urlIn = (text: string) =>
-  /\b(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?/i.exec(text)?.[0]?.replace(/[.,;)]+$/, "") ?? "";
 const short = (text: string, max: number) =>
   text.length <= max ? text : text.slice(0, text.lastIndexOf(" ", max - 1));
 // People type "example.com"; the business record wants a full https address.
@@ -245,12 +244,7 @@ export function Onboarding(props: OnboardingProps) {
     if (m.body === approvalMessage) approvalAt = i;
   });
   const afterApproval = approved && approvalAt >= 0 ? owner.slice(approvalAt) : [];
-  const facts = {
-    name: owner[0]?.body.trim() ?? "",
-    website: urlIn(owner.map((m) => m.body).join(" ")),
-    about: owner[1] && !urlIn(owner[1].body) ? owner[1].body.trim() : "",
-    goal: owner[2]?.body.trim() ?? "",
-  };
+  const { facts, ready } = heard(owner.map((m) => m.body));
 
   async function note(body: string) {
     if (!detail) return;
@@ -482,7 +476,7 @@ export function Onboarding(props: OnboardingProps) {
   const researching = !!working && !profile;
   const trailing = (
     <>
-      {!confirmed && owner.length >= 3 && !working && <Details facts={facts} onLookUp={(f) => void research(f)} />}
+      {!confirmed && ready && !working && <Details facts={facts} onLookUp={(f) => void research(f)} />}
       {confirmed && !profile && !working && (
         <EmployeeSays name="HireZero" label="HireZero picks up research">
           <p>Your details are saved. Shall I read up on you and draft your company brief?</p>
