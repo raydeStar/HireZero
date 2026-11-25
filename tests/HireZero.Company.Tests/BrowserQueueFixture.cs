@@ -718,6 +718,34 @@ static class BrowserQueueFixture
                     ## Notes for you
                     - Fictional ladder for a browser check.
                     """,
+                "marketing"
+                    when call.Context.Revision is { } revision
+                        && revision.Request.Feedback.Contains("repair capacity", StringComparison.Ordinal)
+                        && revision.OriginalDraft.Contains("the starter kit has everything", StringComparison.Ordinal)
+                        && call.Context.ScheduledOccurrence is not null
+                        && call.Context.FreshSignals is not null
+                        && call.Instructions.Contains("reconsider the first job", StringComparison.Ordinal) => """
+                    ## What I looked at
+                    The studio's goal ladder, the original morning round and your capacity correction.
+
+                    ## What changed
+                    - You confirmed the studio has enough sponsors for the workshop and needs volunteer repair leads.
+
+                    ## Today's focus
+                    Repair capacity: line up enough repair leads to run the next workshop.
+
+                    ## Jobs for today
+                    ### 1. Recruit two volunteer repair leads
+                    Why: repair leads can get more tools ready for the next workshop.
+                    Your time: 5 minutes
+                    Ask: Draft a repair-shift invitation for experienced volunteers and count confirmed repair leads.
+
+                    ## Draft for job 1
+                    Help get our workshop tools ready. If you can repair a damaged craft tool, reply to claim a repair shift.
+
+                    ## One question
+                    None today.
+                    """,
                 // A morning round sees the owner's numbers and recent work (docs/adr/0171-an-owner-approved-shift.md).
                 "marketing"
                     when call.Instructions.Contains("'## Jobs for today', '## Draft for job 1'")

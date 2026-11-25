@@ -1,4 +1,4 @@
-import type { BusinessSource, ProfileField } from "./api";
+import type { BusinessSource, ProfileField, Reading } from "./api";
 import { BusinessFieldEvidence } from "./BusinessHistory";
 
 export type TaskBusinessContextData = {
@@ -14,6 +14,8 @@ export type TaskBusinessContextData = {
     freshness?: { fields: { field: string; status: string; ownerNote?: string | null; checkedAt?: string | null }[] };
   };
   websiteResearch?: { website: string; notice: string; sources: BusinessSource[] };
+  freshSignals?: { policy: string; retrievedOn: string; summary: string };
+  scorecard?: Reading[];
 };
 
 const labels: Record<string, string> = {
@@ -119,6 +121,25 @@ export function TaskBusinessContext({ context }: { context: TaskBusinessContextD
           ))}
           {!research.sources.length && <p>No page text was available in this request.</p>}
         </section>
+      )}
+      {context.freshSignals && (
+        <details>
+          <summary>Connected observations · {context.freshSignals.retrievedOn}</summary>
+          <pre>{context.freshSignals.summary}</pre>
+        </details>
+      )}
+      {!!context.scorecard?.length && (
+        <details>
+          <summary>Weekly scorecard supplied</summary>
+          <dl className="co-packet-fields">
+            {context.scorecard.map((reading) => (
+              <div key={reading.id}>
+                <dt>Week of {reading.week}</dt>
+                <dd>{reading.values.map((item) => `${item.name}: ${item.value.toLocaleString()}`).join(" · ")}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       )}
       {!brief && !context.companyKnowledge && !research && <p>No business brief or website reference was included.</p>}
     </section>

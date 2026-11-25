@@ -6,10 +6,20 @@ import { elapsed, useNow } from "./time";
 
 // What happened to one piece of work (UX round 10; owner: "full transparency"): its saved events in order, who took
 // each step and when. The summary is always shown; the steps open on demand, and receipts and costs follow below.
-export function WorkTrail({ snapshot, task, events }: { snapshot: Snapshot; task: Work; events: Event[] }) {
+export function WorkTrail({
+  snapshot,
+  task,
+  events,
+  expanded = false,
+}: {
+  snapshot: Snapshot;
+  task: Work;
+  events: Event[];
+  expanded?: boolean;
+}) {
   const d = snapshot.data;
   const running = (workGroups.progress as readonly string[]).includes(workState(snapshot, task));
-  const [open, setOpen] = useState(running);
+  const [open, setOpen] = useState(expanded || running);
   const now = useNow(running ? 5_000 : 60_000);
   // A task's events are recorded against the task, its measured attempts and its results.
   const ids = new Set([

@@ -3,18 +3,29 @@ import { useState } from "react";
 import type { Event, Snapshot, Work } from "./api";
 import { ConversationJob } from "./ConversationJob";
 import { WorkTrail } from "./WorkTrail";
-import { workGroups, workState, workTitle } from "./Cockpit";
+import { needsSeparateReview, waitingDependencies, workGroups, workRequestLine, workState, workTitle } from "./Cockpit";
+import { priorityItems, type WorkFilter, type WorkPriority } from "./workPriority";
 import { taskState } from "./labels";
 import { ago, useNow } from "./time";
 import { useMemberAccess } from "./MemberAccess";
 import { WorkContext } from "./WorkContext";
+import { ArtifactRevision } from "./ArtifactRevision";
+import { ArtifactSources } from "./ArtifactSources";
+import { DraftMarkdown } from "./DraftMarkdown";
+import { canRequestRevision, pendingDraft } from "./workRevision";
+
+const taskPanels = ["proposal", "conversation", "evidence", "history"] as const;
+export type WorkPanel = (typeof taskPanels)[number];
+export function readWorkPanel(value: string | null) {
+  return taskPanels.find((panel) => value === panel);
+}
 
 const sections = [
-  ["Needs review", workGroups.review],
-  ["In progress", workGroups.progress],
-  ["Up next", workGroups.next],
-  ["Done", workGroups.done],
-  ["Replaced", ["superseded"]],
+  ["review", "Needs review", workGroups.review],
+  ["progress", "In progress", workGroups.progress],
+  ["next", "Up next", workGroups.next],
+  ["done", "Results", workGroups.done],
+  ["replaced", "Replaced", ["superseded"]],
 ] as const;
 
 // The Work board (docs/adr/0040-the-muse-layout.md): a conversation's work by what it needs next.
@@ -24,12 +35,18 @@ export function WorkBoard({
   everyone,
   open,
   onOpen,
+  filter,
+  onFilter,
+  priority,
 }: {
   snapshot: Snapshot;
   tasks: Work[];
   everyone: boolean;
   open: string;
   onOpen: (task: Work) => void;
+  filter?: WorkFilter;
+  onFilter: (filter?: WorkFilter) => void;
+  priority: WorkPriority;
 }) {
   const { canWork } = useMemberAccess();
   const d = snapshot.data;
@@ -37,14 +54,19 @@ export function WorkBoard({
   const work = tasks.filter((t) => t.kind !== "conversation");
   const now = useNow();
   const [doneLimit, setDoneLimit] = useState(12);
-  // What was asked, in a line (UX round 8); structured action input is left to the work window.
-  const asked = (t: Work) => {
-    const line = t.input.trim().split(/\r?\n/)[0] ?? "";
-    if (!line || line.startsWith("{") || line.startsWith("[") || t.kind === "context-draft") return "";
-    return line.length > 90 ? line.slice(0, 90) + "…" : line;
-  };
   return (
     <section className="co-work-board" aria-label="Work">
+      <nav className="co-work-filters" aria-label="Work filter">
+        {[undefined, "review", "next", "done"].map((option) => (
+          <button
+            key={option ?? "all"}
+            aria-current={filter === option ? "page" : undefined}
+            onClick={() => onFilter(option as WorkFilter | undefined)}
+          >
+            {sections.find(([key]) => key === option)?.[1] ?? "All work"}
+          </button>
+        ))}
+      </nav>
       {work.length === 0 && (
         <p className="fe-cockpit-clear">
           {canWork
@@ -52,44 +74,65 @@ export function WorkBoard({
             : "No work has been saved in this conversation yet."}
         </p>
       )}
-      {sections.map(([label, states]) => {
-        const items = work.filter((t) => (states as readonly string[]).includes(workState(snapshot, t)));
-        const shown = label === "Done" ? items.slice(-doneLimit).reverse() : items;
-        return (
-          items.length > 0 && (
-            <div key={label} className="co-work-group" role="group" aria-label={label}>
-              <h3>
-                {label} <span className="fe-count">{items.length}</span>
-              </h3>
-              <ul>
-                {shown.map((t) => (
-                  <li key={t.id}>
-                    <button
-                      className="co-work-item"
-                      aria-current={open === t.id ? "true" : undefined}
-                      onClick={() => onOpen(t)}
-                    >
-                      <span>{workTitle(snapshot, t)}</span>
-                      <WorkContext snapshot={snapshot} taskId={t.id} />
-                      {asked(t) && <q className="co-work-asked">{asked(t)}</q>}
-                      <small>
-                        {(everyone ? nameOf(t.employeeId) + " · " : "") + taskState(workState(snapshot, t), canWork)}
-                        {t.reason && t.state !== "completed" ? " · " + t.reason.replaceAll("-", " ") : ""}
-                        {d.taskTimes?.[t.id] ? " · " + ago(d.taskTimes[t.id]!.updated, now) : ""}
-                      </small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {label === "Done" && shown.length < items.length && (
-                <button className="co-work-older" onClick={() => setDoneLimit((limit) => limit + 12)}>
-                  Show earlier work ({items.length - shown.length} more)
-                </button>
-              )}
-            </div>
-          )
-        );
-      })}
+      {sections
+        .filter(([group]) => !filter || filter === group)
+        .map(([group, label, states]) => {
+          const items = work.filter((task) =>
+            needsSeparateReview(task)
+              ? group === "review"
+              : (states as readonly string[]).includes(workState(snapshot, task)),
+          );
+          const shown =
+            group === "done"
+              ? items.slice(-doneLimit).reverse()
+              : group === "next" || group === "review"
+                ? priorityItems(items, priority[group])
+                : items;
+          if (filter && !items.length && work.length)
+            return (
+              <p className="fe-cockpit-clear" key={label}>
+                No work in this view.
+              </p>
+            );
+          return (
+            items.length > 0 && (
+              <div key={label} className="co-work-group" role="group" aria-label={label}>
+                <h3>
+                  {label} <span className="fe-count">{items.length}</span>
+                </h3>
+                <ul>
+                  {shown.map((t) => (
+                    <li key={t.id}>
+                      <button
+                        className="co-work-item"
+                        aria-current={open === t.id ? "true" : undefined}
+                        onClick={() => onOpen(t)}
+                      >
+                        <span>{workTitle(snapshot, t)}</span>
+                        <WorkContext snapshot={snapshot} taskId={t.id} />
+                        {workRequestLine(t) && <q className="co-work-asked">{workRequestLine(t)}</q>}
+                        <small>
+                          {(everyone ? nameOf(t.employeeId) + " · " : "") + taskState(workState(snapshot, t), canWork)}
+                          {waitingDependencies(snapshot, t).length
+                            ? " · Waiting on " + waitingDependencies(snapshot, t).join(", ")
+                            : t.reason && t.state !== "completed"
+                              ? " · " + t.reason.replaceAll("-", " ")
+                              : ""}
+                          {d.taskTimes?.[t.id] ? " · " + ago(d.taskTimes[t.id]!.updated, now) : ""}
+                        </small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {group === "done" && shown.length < items.length && (
+                  <button className="co-work-older" onClick={() => setDoneLimit((limit) => limit + 12)}>
+                    Show earlier work ({items.length - shown.length} more)
+                  </button>
+                )}
+              </div>
+            )
+          );
+        })}
     </section>
   );
 }
@@ -110,6 +153,9 @@ export function WorkWindow({
   onRememberResult,
   onRepeatWork,
   events,
+  panel = "proposal",
+  onPanel,
+  onOpenWiki,
 }: {
   snapshot: Snapshot;
   task: Work;
@@ -126,15 +172,26 @@ export function WorkWindow({
   onRepeatWork?: (taskId: string) => void;
   // The workspace's activity feed, for this work's trail.
   events?: Event[];
+  panel?: WorkPanel;
+  onPanel: (panel: WorkPanel) => void;
+  onOpenWiki: () => void;
 }) {
   const { canWork } = useMemberAccess();
   const employee = snapshot.data.employees.find((e) => e.id === task.employeeId);
+  const role = snapshot.data.roles.find((entry) => entry.id === employee?.roleId);
+  const artifact = pendingDraft(task, snapshot.data.artifacts);
+  const entry = snapshot.data.measured?.filter((item) => item.taskId === task.id).at(-1);
+  const followUp = snapshot.data.tasks.find((item) => item.revision?.sourceTaskId === task.id);
   return (
     <section className="fe-window co-work-window" tabIndex={-1} aria-label={"Work: " + workTitle(snapshot, task)}>
       <header className="co-work-window-head">
         <div>
           <strong>{workTitle(snapshot, task)}</strong>
           <WorkContext snapshot={snapshot} taskId={task.id} />
+          <small className="co-task-identity">
+            {task.id} · Work version {task.version}
+            {artifact && ` · Draft version ${artifact.version}`}
+          </small>
           <small>
             {(employee?.name ?? "Former employee") +
               " · " +
@@ -158,28 +215,112 @@ export function WorkWindow({
           <X size={16} />
         </button>
       </header>
+      <nav className="co-task-panels" aria-label="Task view">
+        {taskPanels.map((item) => (
+          <button key={item} aria-current={panel === item ? "page" : undefined} onClick={() => onPanel(item)}>
+            {item[0]!.toUpperCase() + item.slice(1)}
+          </button>
+        ))}
+      </nav>
       <div className="co-work-window-body">
-        {events && task.kind !== "conversation" && <WorkTrail snapshot={snapshot} task={task} events={events} />}
-        {task.kind === "conversation" ? (
-          <p className="fe-muted">This is a reply in the conversation. Its review and send steps are in Chat.</p>
-        ) : employee ? (
-          <ConversationJob
-            focused
-            task={task}
-            snapshot={snapshot}
-            busy={busy}
-            run={run}
-            refresh={refresh}
-            open={open}
-            onOpenResult={onOpenResult}
-            onOpenPlans={onOpenPlans}
-            onRememberResult={onRememberResult}
-            onRepeatWork={onRepeatWork}
-          />
-        ) : (
-          <p className="fe-muted">This work belonged to an employee who is no longer here.</p>
+        {panel === "history" && (
+          <>
+            {events && <WorkTrail snapshot={snapshot} task={task} events={events} expanded />}
+            {task.revision && (
+              <p className="co-muted">
+                Previous task {task.revision.sourceTaskId} · artifact version {task.revision.artifactVersion}
+              </p>
+            )}
+            {followUp && <button onClick={() => onOpenResult?.(followUp)}>Open revision</button>}
+          </>
         )}
+        {panel === "evidence" && (
+          <>
+            <button className="co-link" onClick={onOpenWiki}>
+              Open current company wiki
+            </button>
+            {artifact ? (
+              <ArtifactSources artifact={artifact} entry={entry} expanded>
+                <p>Evidence for draft version {artifact.version}</p>
+              </ArtifactSources>
+            ) : (
+              <p className="co-muted">Evidence becomes available when the first draft is saved.</p>
+            )}
+          </>
+        )}
+        {panel === "conversation" && (
+          <section className="co-task-conversation" aria-label="Task conversation">
+            {task.revision && (
+              <article>
+                <b>Your revision request</b>
+                <p>{task.revision.feedback}</p>
+              </article>
+            )}
+            {artifact?.body && (
+              <article>
+                <b>
+                  {employee?.name ?? "Employee"} · draft {artifact.version}
+                </b>
+                <DraftMarkdown>{artifact.body}</DraftMarkdown>
+              </article>
+            )}
+            {!artifact && (
+              <p className="co-muted">
+                {task.reason === "revision-awaiting-approval"
+                  ? "Review the revised scope in Proposal before the employee begins."
+                  : "The employee’s draft will appear here when it is ready."}
+              </p>
+            )}
+            {!task.revision && artifact?.reviewFeedback && (
+              <article>
+                <b>Your requested changes</b>
+                <p>{artifact.reviewFeedback}</p>
+              </article>
+            )}
+            {followUp && <button onClick={() => onOpenResult?.(followUp)}>Open revision</button>}
+          </section>
+        )}
+        {panel === "proposal" && events && workGroups.progress.some((state) => state === workState(snapshot, task)) && (
+          <WorkTrail snapshot={snapshot} task={task} events={events} />
+        )}
+        {panel === "proposal" &&
+          (task.kind === "conversation" ? (
+            <p className="fe-muted">This is a reply in the conversation. Its review and send steps are in Chat.</p>
+          ) : employee ? (
+            <ConversationJob
+              focused
+              task={task}
+              snapshot={snapshot}
+              busy={busy}
+              run={run}
+              refresh={refresh}
+              open={open}
+              onOpenResult={onOpenResult}
+              onOpenPlans={onOpenPlans}
+              onRememberResult={onRememberResult}
+              onRepeatWork={onRepeatWork}
+            />
+          ) : (
+            <p className="fe-muted">This work belonged to an employee who is no longer here.</p>
+          ))}
       </div>
+      {panel === "conversation" &&
+        canWork &&
+        artifact &&
+        artifact.state === "needs_review" &&
+        canRequestRevision(task, role) && (
+          <div className="co-task-composer">
+            <ArtifactRevision
+              key={`${artifact.id}:${artifact.version}`}
+              artifact={artifact}
+              busy={busy}
+              run={run}
+              canRevise
+              inline
+              onCreated={onOpenResult}
+            />
+          </div>
+        )}
     </section>
   );
 }

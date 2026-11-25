@@ -131,4 +131,52 @@ public sealed partial class CompanyScheduleTests
         Assert.Contains(CompanyStore.LessonInstructions, model.Last.Instructions);
         Assert.Contains("Friday: results and lessons", model.Last.Instructions);
     }
+
+    [Fact]
+    public void RoleSettingsApplyToNewWorkWithoutRewritingQueuedWork()
+    {
+        var store = Store();
+        var existing = MeasuredQueueChecks.Seed(store);
+        var employee = Assert.Single(MeasuredQueueChecks.Items<CompanyEmployee>(store, "employees"));
+        var edited = A<CompanyEmployee>(
+            store,
+            C("employee.role-settings") with
+            {
+                Id = employee.Id,
+                ExpectedVersion = employee.Version,
+                RoleTitle = "Workshop Marketing",
+                Responsibility = "Invite experienced volunteers to repair craft tools.",
+                SuccessMeasure = "Confirmed repair leads",
+            }
+        );
+        Assert.Equal(employee.Generation, edited.Generation);
+        Assert.Equal("queued", store.Work(existing.Id).State);
+        Assert.Equal(existing.Version, store.Work(existing.Id).Version);
+        Assert.Throws<WorkspaceException>(() =>
+            store.Apply(
+                C("employee.role-settings") with
+                {
+                    Id = employee.Id,
+                    ExpectedVersion = employee.Version,
+                    Name = "Stale edit",
+                }
+            )
+        );
+        var attempt = store.Claim(employee.Id, true, existing.Id);
+        Assert.NotNull(attempt);
+        Assert.Equal(employee.Responsibility, store.Capture(attempt.Id).Responsibility);
+        var next = A<CompanyTask>(
+            store,
+            C("task.create") with
+            {
+                EmployeeId = employee.Id,
+                ThreadId = existing.ThreadId,
+                Skill = existing.Skill,
+                Body = existing.Input,
+            }
+        );
+        Assert.Contains("Success measure: Confirmed repair leads", next.RoleScope);
+        Assert.Contains("Role title: Workshop Marketing", next.RoleScope);
+        Assert.True(store.VerifyAudit().Intact);
+    }
 }

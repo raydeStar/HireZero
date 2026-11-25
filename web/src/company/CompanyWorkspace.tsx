@@ -1,19 +1,37 @@
 import { FreeAllowance } from "./allowance";
 import { setCustomerView } from "./audience";
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { api, ApiError, applyTheme, company, preference, savePreference, type ThemeChoice } from "../lib/api";
+import {
+  api,
+  ApiError,
+  applyTheme,
+  company,
+  memberStorage,
+  preference,
+  savePreference,
+  type ThemeChoice,
+} from "../lib/api";
 import { ShortcutHelp, useShortcuts } from "./Shortcuts";
 import { Modal } from "./Modal";
 import { BrandMark } from "../components/BrandMark";
-import { hireable, onboardingFlow, panels } from "../roles/company";
+import { hireable, homeActions, homeCards, onboardingFlow, panels, type HomeCardProps } from "../roles/company";
 import { MemberAccess, useMemberAccess } from "./MemberAccess";
 import { command, type Snapshot, type Employee, type ThreadDetail, type Event, type TaskSpec, type Work } from "./api";
 import { Cockpit, useNeeds, workGroups, workState, type Need } from "./Cockpit";
 import { optionalDraftReview } from "./readyDrafts";
-import { WorkBoard, WorkWindow } from "./Work";
+import { readWorkPanel, WorkBoard, WorkWindow, type WorkPanel } from "./Work";
+import { EmployeeMenu, type EmployeeDestination } from "./EmployeeMenu";
+import { EmployeeRoleSettings } from "./EmployeeRoleSettings";
+import { WorkspaceDashboard } from "./WorkspaceDashboard";
+import { useWorkspacePreference } from "./workspacePreferences";
+import { readWorkFilter, type WorkFilter, type WorkPriority } from "./workPriority";
 import { CompanyConversation, type ConversationDraft } from "./CompanyConversation";
 import {
   MessageSquareText,
+  ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LibraryBig,
   Users,
   Building2,
   ClipboardList,
@@ -29,7 +47,7 @@ import {
 } from "lucide-react";
 import { avatarStyle, Home, initials, isWorking, teamStatus } from "./Home";
 import { LiveStrip } from "./LiveStrip";
-import { Desk, deskReady } from "./Desk";
+import { Desk, deskReady, deskThread } from "./Desk";
 import { goalStartUnfinished, startedWork } from "./GoalStart";
 import { BusinessBrief } from "./BusinessBrief";
 import { Documents } from "./Documents";
@@ -52,6 +70,7 @@ import "@fontsource-variable/inter/wght.css";
 import "./company.css";
 import "./refresh.css";
 import "./studio.css";
+import "./employeeWorkspace.css";
 import { employeeState, humanize, roleName, taskState } from "./labels";
 // A conversation's mode (Chat or Work) and its open work are part of the address (docs/adr/0040-the-muse-layout.md).
 const hubSections = [
@@ -94,6 +113,9 @@ type ConversationRoute = {
   thread: string;
   mode?: "chat" | "work";
   work?: string;
+  workPanel?: WorkPanel;
+  filter?: WorkFilter;
+  employeePanel?: "dashboard" | "settings";
   section?: HubSection;
   noticeTarget?: string;
   knowledgeId?: string;
@@ -107,15 +129,19 @@ type ConversationRoute = {
 function readRoute(): ConversationRoute {
   const query = new URLSearchParams(location.search),
     view = query.get("view") || "home",
-    section = query.get("section");
+    section = query.get("section"),
+    panel = query.get("panel");
   return {
-    tab: ["home", "company", "employee", "departments", "employees", "plans", "meetings"].includes(view)
+    tab: ["home", "company", "employee", "departments", "employees", "plans", "meetings", "dashboard"].includes(view)
       ? view
       : "home",
     selected: query.get("employee") || "",
     thread: query.get("thread") || "",
     mode: query.get("mode") === "work" ? "work" : "chat",
     work: query.get("work") || "",
+    workPanel: readWorkPanel(query.get("workPanel")),
+    filter: readWorkFilter(query.get("filter")),
+    employeePanel: panel === "dashboard" || panel === "settings" ? panel : undefined,
     section: hubSections.find(([key]) => key === section)?.[0] ?? "business",
     noticeTarget: query.get("schedule") || undefined,
     knowledgeId: query.get("knowledge") || undefined,
@@ -176,10 +202,41 @@ function CompanyWorkspaceContent({
     [detail, setDetail] = useState<ThreadDetail | null>(null),
     [showConversations, setShowConversations] = useState(false);
   const { tab, selected, thread, section = "today" } = route;
-  const [drafts, setDrafts] = useState(new Map<string, ConversationDraft>());
+  const draftKey = `hirezero-conversation-drafts-v1:${company() || "local-company"}`;
+  const [drafts, setDrafts] = useState(() => {
+    try {
+      return new Map<string, ConversationDraft>(JSON.parse(memberStorage.getItem(draftKey) ?? "[]"));
+    } catch {
+      return new Map<string, ConversationDraft>();
+    }
+  });
+  useEffect(() => {
+    try {
+      const recent = [...drafts].filter(
+        ([, draft]) =>
+          draft.reviewTaskId ||
+          draft.body ||
+          draft.attachments?.length ||
+          Object.values(draft.brief ?? {}).some(Boolean),
+      );
+      if (recent.length) memberStorage.setItem(draftKey, JSON.stringify(recent.slice(-30)));
+      else memberStorage.removeItem(draftKey);
+    } catch {
+      // Drafts still survive navigation in this session if browser storage is unavailable.
+    }
+  }, [drafts, draftKey]);
+  const [lastEmployeeRoutes, setLastEmployeeRoutes] = useWorkspacePreference<Record<string, ConversationRoute>>(
+    "employee-conversations",
+    {},
+  );
+  const [menuFolded, setMenuFolded] = useWorkspacePreference<Record<string, boolean>>("employee-menu-folded", {});
+  const [compactTeam, setCompactTeam] = useWorkspacePreference("team-compact", false);
+  const [customizeMenu, setCustomizeMenu] = useState("");
+  const [priority, setPriority] = useWorkspacePreference<WorkPriority>("work-priority", {});
   function updateDraft(scope: string, update: (current: ConversationDraft | undefined) => ConversationDraft) {
     setDrafts((previous) => {
       const next = new Map(previous);
+      next.delete(scope);
       next.set(scope, update(previous.get(scope)));
       return next;
     });
@@ -204,11 +261,14 @@ function CompanyWorkspaceContent({
     query.set("view", next.tab);
     if (next.tab === "employee") {
       query.set("employee", next.selected);
-      query.set("thread", next.thread);
+      if (next.thread) query.set("thread", next.thread);
+      if (next.employeePanel) query.set("panel", next.employeePanel);
     }
     if (next.tab === "company" || next.tab === "employee") {
       if (next.mode === "work") query.set("mode", "work");
       if (next.work) query.set("work", next.work);
+      if (next.work && next.workPanel && next.workPanel !== "proposal") query.set("workPanel", next.workPanel);
+      if (next.filter) query.set("filter", next.filter);
     }
     if (next.tab === "departments") query.set("section", next.section ?? "today");
     if (next.tab === "departments" && next.section === "departments" && next.knowledgeId)
@@ -227,7 +287,7 @@ function CompanyWorkspaceContent({
     history.pushState(null, "", "?" + query);
   }
   function setTab(tab: string) {
-    navigate({ ...routeRef.current, tab, work: "", planId: undefined, meetingId: undefined });
+    navigate({ tab, selected: "", thread: "" });
   }
   // One address, one visible section: Back should retrace our steps, not rearrange the furniture.
   function openHub(section: HubSection) {
@@ -276,10 +336,10 @@ function CompanyWorkspaceContent({
           })
       : undefined;
   function setMode(mode: "chat" | "work") {
-    navigate({ ...routeRef.current, mode, ...(mode === "chat" && !splitWide ? { work: "" } : {}) });
+    navigate({ ...routeRef.current, mode, filter: undefined, ...(mode === "chat" && !splitWide ? { work: "" } : {}) });
   }
   function closeWork() {
-    navigate({ ...routeRef.current, work: "" });
+    navigate({ ...routeRef.current, work: "", workPanel: undefined });
   }
   // The cockpit: docked on wide screens, resizable and hideable, otherwise a sheet (docs/adr/0040-the-muse-layout.md).
   // Docked from laptop widths up: what the team is doing should never hide behind a button (2026-11-06).
@@ -302,9 +362,12 @@ function CompanyWorkspaceContent({
           ?.querySelector('[aria-current="page"]')
           ?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [tab, section, compactHub, loaded]);
-  const [cockpitOpen, setCockpitOpen] = useState(() => preference("cockpit-open", true)),
-    [cockpitWidth, setCockpitWidth] = useState(() => Math.max(240, Math.min(480, preference("cockpit-width", 320)))),
-    [sheet, setSheet] = useState(false);
+  const [cockpitOpen, setCockpitOpen] = useWorkspacePreference("queue-open", preference("cockpit-open", true));
+  const [cockpitWidth, setCockpitWidth] = useWorkspacePreference(
+    "queue-width",
+    Math.max(240, Math.min(480, preference("cockpit-width", 320))),
+  );
+  const [sheet, setSheet] = useState(false);
   useEffect(() => {
     if (roomy) setSheet(false);
   }, [roomy]);
@@ -312,12 +375,12 @@ function CompanyWorkspaceContent({
   function resizeCockpit(width: number) {
     const next = Math.max(240, Math.min(480, Math.round(width)));
     setCockpitWidth(next);
-    savePreference("cockpit-width", next);
   }
   function showCockpit(open: boolean) {
     setCockpitOpen(open);
-    savePreference("cockpit-open", open);
+    if (!open) requestAnimationFrame(() => queueToggle.current?.focus());
   }
+  const queueToggle = useRef<HTMLButtonElement>(null);
   const docked = roomy && cockpitOpen;
   const [outcomeRequest, setOutcomeRequest] = useState(0);
   // Home opens on the lead employee's conversation (the desk) once work has begun; the overview is one click away.
@@ -375,7 +438,8 @@ function CompanyWorkspaceContent({
     go: (place) => (place === "settings" ? openHub("integrations") : setTab(place)),
     toggleMode: () => {
       const r = routeRef.current;
-      if (r.tab === "company" || r.tab === "employee") setMode(visibleMode === "chat" ? "work" : "chat");
+      if (r.tab === "company" || (r.tab === "employee" && !r.employeePanel))
+        setMode(visibleMode === "chat" ? "work" : "chat");
     },
     toggleCockpit: () => (roomy ? showCockpit(!cockpitOpen) : setSheet((open) => !open)),
     focusMessage: () => document.querySelector<HTMLTextAreaElement>(".fe-composer textarea")?.focus(),
@@ -390,21 +454,31 @@ function CompanyWorkspaceContent({
     help: () => setHelp((open) => !open),
   });
   function openWork(task: Work, mode?: "chat" | "work") {
-    const where = snapshot?.data.threads.find((t) => t.id === task.threadId);
-    const company = !!where && (where.scope ?? "employee") !== "employee";
-    navigate({
-      tab: company ? "company" : "employee",
-      selected: company ? "" : task.employeeId,
-      thread: company ? "" : task.threadId,
-      mode: task.kind === "conversation" ? "chat" : (mode ?? "work"),
-      work: task.id,
-    });
+    const previous = routeRef.current;
+    const where = snapshot?.data.threads.find((record) => record.id === task.threadId);
+    const isCompanyThread = !!where && (where.scope ?? "employee") !== "employee";
+    // Work opened from a board keeps that board and its filter as the return destination.
+    if (
+      task.kind !== "conversation" &&
+      (previous.tab === "company" ||
+        (previous.tab === "employee" && previous.selected === task.employeeId && !previous.employeePanel))
+    ) {
+      navigate({ ...previous, mode: mode ?? previous.mode ?? "chat", work: task.id, workPanel: undefined });
+    } else {
+      navigate({
+        tab: isCompanyThread ? "company" : "employee",
+        selected: isCompanyThread ? "" : task.employeeId,
+        thread: isCompanyThread ? "" : task.threadId,
+        mode: task.kind === "conversation" ? "chat" : (mode ?? "chat"),
+        work: task.id,
+      });
+    }
     setSheet(false);
   }
   function openNeed(need: Need) {
     const task = need.taskId ? snapshot?.data.tasks.find((t) => t.id === need.taskId) : undefined;
     setSheet(false);
-    if (task) openWork(task);
+    if (task) openWork(task, "work");
     // A Connect card opens the conversation it lives in (docs/adr/0046-connect-cards.md).
     else if (need.kind === "connection" && need.employeeId && need.threadId)
       openConversation(need.employeeId, need.threadId);
@@ -558,6 +632,19 @@ function CompanyWorkspaceContent({
     setThreadError("");
     if (selected && thread && tab === "employee") void refreshThread(selected, thread).catch(() => {});
   }, [selected, thread, tab]);
+  useEffect(() => {
+    if (route.tab !== "employee" || route.employeePanel || !route.selected || !route.thread) return;
+    const previous = lastEmployeeRoutes[route.selected];
+    if (
+      previous?.thread === route.thread &&
+      previous.work === route.work &&
+      previous.mode === route.mode &&
+      previous.filter === route.filter &&
+      previous.workPanel === route.workPanel
+    )
+      return;
+    setLastEmployeeRoutes({ ...lastEmployeeRoutes, [route.selected]: route });
+  }, [route, lastEmployeeRoutes]);
   const replyTarget = snapshot?.data.tasks.find((task) => task.id === route.work && task.kind === "conversation");
   useEffect(() => {
     if (tab !== "company" || !replyTarget) return;
@@ -621,12 +708,34 @@ function CompanyWorkspaceContent({
     ceos = d.employees.filter(
       (e) => e.state === "active" && d.roles.find((r) => r.id === e.roleId)?.skills.includes("company-plan"),
     );
-  function chooseEmployee(e: Employee, mode = routeRef.current.mode) {
-    openConversation(
-      e.id,
-      d.threads.find((t) => t.employeeId === e.id && (t.scope ?? "employee") === "employee")?.id || "",
-      mode,
-    );
+  function chooseEmployee(e: Employee, mode?: "chat" | "work") {
+    const prior = lastEmployeeRoutes[e.id];
+    const savedThread =
+      prior &&
+      d.threads.some(
+        (entry) => entry.id === prior.thread && entry.employeeId === e.id && (entry.scope ?? "employee") === "employee",
+      );
+    const savedWork = prior?.work && d.tasks.some((task) => task.id === prior.work && task.employeeId === e.id);
+    if (!mode && savedThread && prior) {
+      navigate({ ...prior, work: savedWork ? prior.work : "" });
+      return;
+    }
+    openConversation(e.id, savedThread && prior ? prior.thread : (deskThread(snapshot!, e) ?? ""), mode ?? "chat");
+  }
+  function employeeDestination(e: Employee, destination: EmployeeDestination) {
+    if (destination === "schedules") {
+      openHub("schedules");
+      return;
+    }
+    const target = lastEmployeeRoutes[e.id]?.thread || deskThread(snapshot!, e) || "";
+    navigate({
+      tab: "employee",
+      selected: e.id,
+      thread: target,
+      mode: destination === "chat" ? "chat" : "work",
+      employeePanel: destination === "dashboard" || destination === "settings" ? destination : undefined,
+      filter: destination === "review" || destination === "next" || destination === "done" ? destination : undefined,
+    });
   }
   const chooseEvidence = (
     <fieldset disabled={busy}>
@@ -664,7 +773,7 @@ function CompanyWorkspaceContent({
               <span className="co-person-text">
                 <b>{e.name}</b>
                 <small>
-                  {roleName(snapshot.data.roles, e.roleId)} · {employeeState(e.state)}
+                  {e.roleTitle || roleName(snapshot.data.roles, e.roleId)} · {employeeState(e.state)}
                 </small>
               </span>
             </header>
@@ -678,9 +787,14 @@ function CompanyWorkspaceContent({
                   Continue onboarding {e.name}
                 </button>
               ) : (
-                <button className="co-list" onClick={() => chooseEmployee(e, "chat")}>
-                  Open chat with {e.name}
-                </button>
+                <>
+                  <button className="co-list" onClick={() => chooseEmployee(e, "chat")}>
+                    Open chat with {e.name}
+                  </button>
+                  <button className="co-list" onClick={() => employeeDestination(e, "settings")}>
+                    Role settings
+                  </button>
+                </>
               )}
             </div>
           </article>
@@ -726,7 +840,7 @@ function CompanyWorkspaceContent({
       )}
     </div>
   );
-  const chat = tab === "company" || tab === "employee";
+  const chat = tab === "company" || (tab === "employee" && !route.employeePanel);
   const Onboard = snapshot ? onboardingFlow(snapshot.data.roles) : undefined;
   const onboard = tab === "home" && onboardLatched && canManage && !!Onboard;
   const desk = tab === "home" && homeView === "chat" && deskLatched && deskAvailable && !onboard;
@@ -751,9 +865,10 @@ function CompanyWorkspaceContent({
       onChat={
         mode === "work" || !splitWide
           ? () =>
-              // Read the width at the click: just after a resize the media listener may not have reported it yet.
               navigate({
-                ...routeRef.current,
+                tab: "employee",
+                selected: workTask.employeeId,
+                thread: workTask.threadId,
                 mode: "chat",
                 work: matchMedia("(min-width: 1600px)").matches ? workTask.id : "",
               })
@@ -773,16 +888,26 @@ function CompanyWorkspaceContent({
       onRememberResult={rememberResult}
       onRepeatWork={repeatWork}
       events={events}
+      panel={route.workPanel}
+      onPanel={(workPanel) => navigate({ ...routeRef.current, workPanel })}
+      onOpenWiki={() => openHub("business")}
     />
   );
   const cockpit = (
     <Cockpit
+      key={tab === "employee" ? selected : "company"}
       snapshot={snapshot}
       needs={needs}
       needsError={needsError}
       needsLoading={needsLoading}
       onRetryNeeds={retryNeeds}
       scope={tab === "employee" ? selected : undefined}
+      priority={priority}
+      onPriority={setPriority}
+      onSchedules={() => {
+        setSheet(false);
+        openHub("schedules");
+      }}
       busy={busy}
       run={run}
       onOpenWork={openWork}
@@ -800,6 +925,34 @@ function CompanyWorkspaceContent({
       }
     />
   );
+  const focusedRole = employee ? d.roles.filter((entry) => entry.id === employee.roleId) : [];
+  const employeeCards: HomeCardProps | undefined = employee
+    ? {
+        snapshot,
+        refresh,
+        openWork,
+        openChat: (person) => chooseEmployee(person, "chat"),
+        placement: "chat",
+        threadId: thread,
+        employeeId: employee.id,
+        openOverview: () => {
+          showHomeView("overview");
+          setTab("home");
+        },
+        onAnswer: (question) => {
+          updateDraft(`${employee.id}:${thread}`, (prior) => ({
+            ...(prior ?? { skill: "chat", brief: {}, evidence: [], recipient: "" }),
+            reviewTaskId: "",
+            body: `About your question ("${question}"): `,
+          }));
+          requestAnimationFrame(() => {
+            const box = document.querySelector<HTMLTextAreaElement>(".co-conversation .fe-composer textarea");
+            box?.focus();
+            box?.setSelectionRange(box.value.length, box.value.length);
+          });
+        },
+      }
+    : undefined;
   const initiatingRoute = route;
   function openFromConversation(employeeId: string, threadId: string) {
     if (routeRef.current === initiatingRoute) openConversation(employeeId, threadId);
@@ -811,13 +964,15 @@ function CompanyWorkspaceContent({
   const navigation = [
     ["home", "Home", LayoutDashboard],
     ["employees", "People", Users],
-    ["departments", "Company", Building2],
+    ["departments", "Company wiki", LibraryBig],
     ["plans", "Plans", ClipboardList],
     ["meetings", "Meetings", MessagesSquare],
   ] as const;
   return (
     <div
-      className={"fe-app dev-app co-app co-workspace" + (docked ? " with-cockpit" : "")}
+      className={
+        "fe-app dev-app co-app co-workspace" + (docked ? " with-cockpit" : "") + (compactTeam ? " co-team-compact" : "")
+      }
       style={{ "--fe-cockpit-w": cockpitWidth + "px" } as CSSProperties}
     >
       <aside className="fe-rail co-navigation" aria-label="Navigation">
@@ -835,7 +990,7 @@ function CompanyWorkspaceContent({
                 key={view}
               >
                 <Icon size={21} />
-                <span className="fe-rail-caption">{label}</span>
+                <span className="fe-rail-caption">{view === "departments" ? "Wiki" : label}</span>
               </button>
             ))}
         </nav>
@@ -851,51 +1006,149 @@ function CompanyWorkspaceContent({
         </button>
         <small className="co-owner-label">{humanize(memberRole || "owner")}</small>
       </aside>
-      <aside className={"co-conversations" + (showConversations ? " is-open" : "")} aria-label="Conversations">
-        <h2>HireZero</h2>
+      {showConversations && (
+        <button
+          className="co-team-scrim"
+          aria-label="Dismiss team"
+          tabIndex={-1}
+          onClick={() => setShowConversations(false)}
+        />
+      )}
+      <aside
+        id="co-team-sidebar"
+        className={"co-conversations" + (showConversations ? " is-open" : "")}
+        aria-label="Team navigation"
+      >
+        <div className="co-team-heading">
+          <h2>{d.business?.name || "HireZero"}</h2>
+          <button
+            className="fe-icon-button co-team-collapse"
+            aria-label={compactTeam ? "Expand team sidebar" : "Collapse team sidebar"}
+            title={compactTeam ? "Expand team sidebar" : "Collapse team sidebar"}
+            onClick={() => setCompactTeam(!compactTeam)}
+          >
+            {compactTeam ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        </div>
         <button
           className="co-list co-person"
-          aria-current={tab === "company" ? "page" : undefined}
+          aria-current={tab === "home" ? "page" : undefined}
+          aria-label="Company Desk"
+          title="Company Desk"
+          onClick={() => {
+            if (tab === "home" && deskAvailable) showHomeView("chat");
+            else setTab("home");
+          }}
+        >
+          <span className="co-avatar co-avatar-company" aria-hidden="true">
+            <Building2 size={15} />
+          </span>
+          <span className="co-person-text">
+            <b>Company Desk</b>
+          </span>
+        </button>
+        <button
+          className="co-list co-person"
+          aria-current={tab === "company" && mode === "chat" ? "page" : undefined}
+          aria-label="Company conversation"
+          title="Company conversation"
           onClick={() => setTab("company")}
         >
           <span className="co-avatar co-avatar-company" aria-hidden="true">
-            <Building2 size={14} />
+            <MessageSquareText size={14} />
           </span>
           <span className="co-person-text">
             <b>Company conversation</b>
             <small>Notes and company updates</small>
           </span>
         </button>
-        <h3>Employees</h3>
+        <button
+          className="co-list co-person"
+          aria-current={tab === "company" && mode === "work" ? "page" : undefined}
+          aria-label="Team work"
+          title="Team work"
+          onClick={() => navigate({ tab: "company", selected: "", thread: "", mode: "work" })}
+        >
+          <span className="co-avatar co-avatar-company" aria-hidden="true">
+            <ClipboardList size={15} />
+          </span>
+          <span className="co-person-text">
+            <b>Team work</b>
+          </span>
+        </button>
+        <button
+          className="co-list co-person"
+          aria-current={tab === "dashboard" ? "page" : undefined}
+          aria-label="Company dashboard"
+          title="Company dashboard"
+          onClick={() => setTab("dashboard")}
+        >
+          <span className="co-avatar co-avatar-company" aria-hidden="true">
+            <LayoutDashboard size={15} />
+          </span>
+          <span className="co-person-text">
+            <b>Dashboard</b>
+          </span>
+        </button>
+        <div className="co-team-label">
+          <h3>Your team</h3>
+          {canManage && (
+            <button
+              className="fe-icon-button"
+              title="Hire employee"
+              aria-label="Hire employee"
+              onClick={() => setTab("employees")}
+            >
+              <UserPlus size={16} />
+            </button>
+          )}
+        </div>
         {d.employees.map((person) => (
           <div key={person.id}>
-            <button
-              className="co-list co-person"
-              aria-current={tab === "employee" && person.id === selected ? "page" : undefined}
-              onClick={() => chooseEmployee(person)}
-            >
-              <span className="co-avatar" aria-hidden="true" style={avatarStyle(person.name)}>
-                {initials(person.name)}
-                <i className={"co-presence " + person.state + (isWorking(snapshot, person) ? " working" : "")} />
-              </span>
-              <span className="co-person-text">
-                <b>{person.name}</b>
-                {/* What they are doing now, not only whether they are active (UX round 10). */}
-                <small>
-                  {roleName(snapshot.data.roles, person.roleId)} · {teamStatus(snapshot, needs, person, canWork)}
-                </small>
-              </span>
-            </button>
+            <div className="co-team-person-row">
+              <button
+                className="co-list co-person"
+                aria-current={tab === "employee" && person.id === selected ? "page" : undefined}
+                title={person.name + " · " + (person.roleTitle || roleName(d.roles, person.roleId))}
+                aria-label={person.name + " · " + (person.roleTitle || roleName(d.roles, person.roleId))}
+                onClick={() => chooseEmployee(person)}
+              >
+                <span className="co-avatar" aria-hidden="true" style={avatarStyle(person.name)}>
+                  {initials(person.name)}
+                  <i className={"co-presence " + person.state + (isWorking(snapshot, person) ? " working" : "")} />
+                </span>
+                <span className="co-person-text">
+                  <b>{person.name}</b>
+                  {/* What they are doing now, not only whether they are active (UX round 10). */}
+                  <small>
+                    {person.roleTitle || roleName(snapshot.data.roles, person.roleId)} ·{" "}
+                    {teamStatus(snapshot, needs, person, canWork)}
+                  </small>
+                </span>
+              </button>
+              {tab === "employee" && person.id === selected && (
+                <button
+                  className="fe-icon-button co-team-subnav-toggle"
+                  aria-label={`Toggle ${person.name}’s menu`}
+                  aria-expanded={!menuFolded[person.id]}
+                  aria-controls={`co-menu-${person.id}`}
+                  onClick={() => setMenuFolded({ ...menuFolded, [person.id]: !menuFolded[person.id] })}
+                >
+                  <ChevronDown size={15} />
+                </button>
+              )}
+            </div>
             {tab === "employee" && person.id === selected && (
-              <div className="co-thread-list">
-                {d.threads
-                  .filter((t) => t.employeeId === person.id && (t.scope ?? "employee") === "employee")
-                  .map((t) => (
-                    <button key={t.id} aria-pressed={thread === t.id} onClick={() => openConversation(person.id, t.id)}>
-                      {t.title}
-                    </button>
-                  ))}
-              </div>
+              <EmployeeMenu
+                employee={person}
+                active={
+                  route.employeePanel || (workTask ? undefined : mode === "chat" ? "chat" : (route.filter ?? "work"))
+                }
+                hidden={!!menuFolded[person.id]}
+                onNavigate={(destination) => employeeDestination(person, destination)}
+                customize={customizeMenu === person.id}
+                onCustomize={(open) => setCustomizeMenu(open ? person.id : "")}
+              />
             )}
           </div>
         ))}
@@ -932,16 +1185,19 @@ function CompanyWorkspaceContent({
           <button
             className="co-conversation-toggle"
             aria-expanded={showConversations}
+            aria-controls="co-team-sidebar"
             onClick={() => setShowConversations(!showConversations)}
           >
-            Conversations
+            Team
           </button>
           <div>
             <h1>
               {tab === "home"
-                ? "Home"
+                ? "Company Desk"
                 : tab === "company"
-                  ? "Company conversation"
+                  ? mode === "work"
+                    ? "Team work"
+                    : "Company conversation"
                   : tab === "employee"
                     ? employee?.name || "Conversation unavailable"
                     : tab === "meetings"
@@ -949,7 +1205,7 @@ function CompanyWorkspaceContent({
                       : tab === "departments"
                         ? inSettings
                           ? "Settings"
-                          : "Company"
+                          : "Company wiki"
                         : tab === "employees"
                           ? "People"
                           : tab[0].toUpperCase() + tab.slice(1)}
@@ -961,7 +1217,7 @@ function CompanyWorkspaceContent({
                   ? "Company context · owner control"
                   : employee
                     ? [
-                        roleName(d.roles, employee.roleId),
+                        employee.roleTitle || roleName(d.roles, employee.roleId),
                         d.departments.find((x) => x.id === employee.departmentId)?.name,
                       ]
                         .filter((name, i, all) => name && all.indexOf(name) === i)
@@ -1001,15 +1257,18 @@ function CompanyWorkspaceContent({
           {!docked && (
             <button
               className="fe-icon-button co-cockpit-toggle"
+              ref={queueToggle}
+              aria-expanded={sheet}
               aria-label={
-                "Open cockpit" +
+                "Open work queue" +
                 (needsError ? ", needs unavailable" : attentionCount ? ", " + attentionCount + " need you" : "") +
                 (readyCount ? ", " + readyCount + " drafts ready" : "")
               }
-              title="Cockpit"
+              title="Work queue"
               onClick={() => (roomy ? showCockpit(true) : setSheet(true))}
             >
               <PanelRightOpen size={17} />
+              <span className="co-queue-button-text">Queue</span>
               {(needsError || attentionCount > 0) && (
                 <span className="fe-count attn">{needsError ? "?" : attentionCount}</span>
               )}
@@ -1137,6 +1396,25 @@ function CompanyWorkspaceContent({
               }}
             />
           )}
+          {(tab === "dashboard" || (route.employeePanel === "dashboard" && employee)) && (
+            <WorkspaceDashboard
+              key={tab === "dashboard" ? "company" : selected}
+              snapshot={snapshot}
+              employee={tab === "employee" ? employee : undefined}
+              onBusiness={() => openHub("business")}
+              onOpenWork={openWork}
+            />
+          )}
+          {tab === "employee" && route.employeePanel === "settings" && employee && (
+            <EmployeeRoleSettings
+              key={employee.id}
+              employee={employee}
+              snapshot={snapshot}
+              busy={busy}
+              run={run}
+              onSchedules={() => openHub("schedules")}
+            />
+          )}
           {tab === "company" && !d.employees.length && canManage && (
             <div className="co-first-hire">
               <h2>Start with your first employee</h2>
@@ -1156,6 +1434,9 @@ function CompanyWorkspaceContent({
               everyone={tab === "company"}
               open={route.work ?? ""}
               onOpen={openWork}
+              filter={route.filter}
+              onFilter={(filter) => navigate({ ...routeRef.current, filter })}
+              priority={priority}
             />
           )}
           {chat && workTask && (mode === "work" || !splitWide) && workWindow}
@@ -1186,6 +1467,16 @@ function CompanyWorkspaceContent({
                 onRememberResult={rememberResult}
                 onRepeatWork={repeatWork}
                 onOpenSetup={() => openHub("integrations")}
+                toolbar={
+                  employeeCards &&
+                  homeActions(focusedRole).map(({ roleId, Action }) => <Action key={roleId} {...employeeCards} />)
+                }
+                trailing={
+                  employeeCards &&
+                  homeCards(focusedRole, "home-lead").map(({ roleId, Card }) => (
+                    <Card key={roleId} {...employeeCards} />
+                  ))
+                }
                 createThread={async () => {
                   if (!employee) return;
                   const before = routeRef.current;
@@ -2029,7 +2320,7 @@ function CompanyWorkspaceContent({
             className="fe-cockpit-resize"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize cockpit"
+            aria-label="Resize work queue"
             aria-valuemin={240}
             aria-valuemax={480}
             aria-valuenow={cockpitWidth}
@@ -2071,7 +2362,7 @@ function CompanyWorkspaceContent({
       )}
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       {!docked && sheet && (
-        <Modal label="Cockpit" onClose={() => setSheet(false)}>
+        <Modal label="Work queue" className="co-queue-drawer" onClose={() => setSheet(false)}>
           {cockpit}
         </Modal>
       )}

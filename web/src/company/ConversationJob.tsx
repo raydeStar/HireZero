@@ -21,6 +21,7 @@ import { SandboxTools } from "./Sandbox";
 import { PlanProposal, planProposal } from "./PlanProposal";
 import { workState, workTitle } from "./Cockpit";
 import { splitDraftReview } from "./reportSections";
+import { canRequestRevision } from "./workRevision";
 const BrowserTools = lazy(() => import("./Browser").then((module) => ({ default: module.BrowserTools })));
 const TaskCosts = lazy(() => import("./TaskCosts").then((module) => ({ default: module.TaskCosts })));
 const reasonLabels: Record<string, string> = {
@@ -117,6 +118,7 @@ export function ConversationJob({
   onRememberResult,
   onRepeatWork,
   focused = false,
+  collapseEmptyDraft = false,
 }: {
   task: Work;
   snapshot: Snapshot;
@@ -129,6 +131,7 @@ export function ConversationJob({
   onRememberResult?: (artifactId: string) => void;
   onRepeatWork?: (taskId: string) => void;
   focused?: boolean;
+  collapseEmptyDraft?: boolean;
 }) {
   const { canWork, canManage } = useMemberAccess();
   const d = snapshot.data,
@@ -159,6 +162,7 @@ export function ConversationJob({
     ["blocked", "awaiting_review", "queued"].includes(t.state) &&
     t.kind === "work" &&
     (!scheduledOccurrence || (t.state === "awaiting_review" && measured?.job.state === "completed"));
+  const emptyOptionalDraft = collapseEmptyDraft && canAuthor && !editing && !outcome && !artifacts.length;
   function changeOutcome(value: string) {
     setOutcome(value);
     setEditorNotice("");
@@ -317,16 +321,7 @@ export function ConversationJob({
                     busy={busy}
                     run={run}
                     onCreated={onOpenResult}
-                    canRevise={
-                      t.kind === "work" &&
-                      t.state === "awaiting_review" &&
-                      !t.planId &&
-                      !t.meetingId &&
-                      !t.scheduleRunId &&
-                      !t.resource &&
-                      !t.dependencies?.length &&
-                      !!employeeRole?.measuredSkills?.includes(t.skill)
-                    }
+                    canRevise={canRequestRevision(t, employeeRole)}
                   />
                 )}
               </>
@@ -345,16 +340,7 @@ export function ConversationJob({
                       run={run}
                       onCreated={onOpenResult}
                       suggestedFeedback={draftRepairFeedback(draftChecks(employeeRole, a.body, t, d.tasks))}
-                      canRevise={
-                        t.kind === "work" &&
-                        t.state === "awaiting_review" &&
-                        !t.planId &&
-                        !t.meetingId &&
-                        !t.scheduleRunId &&
-                        !t.resource &&
-                        !t.dependencies?.length &&
-                        !!employeeRole?.measuredSkills?.includes(t.skill)
-                      }
+                      canRevise={canRequestRevision(t, employeeRole)}
                     />
                   ) : undefined
                 }
@@ -607,49 +593,56 @@ export function ConversationJob({
             </div>
           </details>
         )}
-        {(canAuthor || (canWork && outcome.trim())) && (editing || !!outcome.trim() || !artifacts.length) && (
-          <form
-            className="co-artifact-editor"
-            onSubmit={form(async () => {
-              if (!canAuthor || busy || !outcome.trim() || outcome.length > 12000) return;
-              const body = outcome;
-              const saved = await run("artifact.create", { id: t.id, expectedVersion: t.version, body });
-              if (saved) changeOutcome("");
-            })}
-          >
-            <label>
-              {/* Before any result, this is the optional write-it-yourself route, not a step (dogfood, 2026-10-30). */}
-              {artifacts.length || editing ? "Your draft" : "Or write the draft yourself (optional)"}
-              <textarea
-                ref={editor}
-                required
-                rows={outcome ? 12 : 4}
-                maxLength={12000}
-                disabled={busy}
-                readOnly={!canAuthor}
-                value={outcome}
-                onChange={(e) => changeOutcome(e.target.value)}
-              />
-            </label>
-            <p className="co-muted">
-              {canAuthor
-                ? "Save a separate draft for review. The original stays in history. No model request is made. Unsaved edits stay in this tab."
-                : "This task no longer accepts drafts. Your unsaved text is preserved in this editor for copying."}
-            </p>
-            {scheduledOccurrence && (
-              <p className="co-muted">
-                Your edits affect this result only. Later scheduled runs keep their approved instructions and
-                references.
-              </p>
-            )}
-            <p className="co-muted">
-              {outcome.trim() ? outcome.trim().split(/\s+/).length : 0} words · {outcome.length.toLocaleString()} /
-              12,000 characters
-            </p>
-            {editorNotice && <p role="status">{editorNotice}</p>}
-            {canAuthor && <Submit busy={busy || !outcome.trim() || outcome.length > 12000}>Save for review</Submit>}
-          </form>
+        {emptyOptionalDraft && (
+          <button className="co-link co-manual-draft-toggle" type="button" onClick={() => editCopy("")}>
+            Write a draft
+          </button>
         )}
+        {!emptyOptionalDraft &&
+          (canAuthor || (canWork && outcome.trim())) &&
+          (editing || !!outcome.trim() || !artifacts.length) && (
+            <form
+              className="co-artifact-editor"
+              onSubmit={form(async () => {
+                if (!canAuthor || busy || !outcome.trim() || outcome.length > 12000) return;
+                const body = outcome;
+                const saved = await run("artifact.create", { id: t.id, expectedVersion: t.version, body });
+                if (saved) changeOutcome("");
+              })}
+            >
+              <label>
+                {/* Before any result, this is the optional write-it-yourself route, not a step (dogfood, 2026-10-30). */}
+                {artifacts.length || editing ? "Your draft" : "Or write the draft yourself (optional)"}
+                <textarea
+                  ref={editor}
+                  required
+                  rows={outcome ? 12 : 4}
+                  maxLength={12000}
+                  disabled={busy}
+                  readOnly={!canAuthor}
+                  value={outcome}
+                  onChange={(e) => changeOutcome(e.target.value)}
+                />
+              </label>
+              <p className="co-muted">
+                {canAuthor
+                  ? "Save a separate draft for review. The original stays in history. No model request is made. Unsaved edits stay in this tab."
+                  : "This task no longer accepts drafts. Your unsaved text is preserved in this editor for copying."}
+              </p>
+              {scheduledOccurrence && (
+                <p className="co-muted">
+                  Your edits affect this result only. Later scheduled runs keep their approved instructions and
+                  references.
+                </p>
+              )}
+              <p className="co-muted">
+                {outcome.trim() ? outcome.trim().split(/\s+/).length : 0} words · {outcome.length.toLocaleString()} /
+                12,000 characters
+              </p>
+              {editorNotice && <p role="status">{editorNotice}</p>}
+              {canAuthor && <Submit busy={busy || !outcome.trim() || outcome.length > 12000}>Save for review</Submit>}
+            </form>
+          )}
       </article>
       {approvedDraft && Said ? (
         <Said snapshot={snapshot} employee={employee} />

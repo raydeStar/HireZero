@@ -44,7 +44,9 @@ type Shift = {
 function useShift(props: HomeCardProps) {
   const d = props.snapshot.data;
   const role = d.roles.find((r) => r.uiSlots?.includes("home-card") && r.measuredSkills?.includes(morningSkill));
-  const employee = d.employees.find((e) => e.roleId === role?.id && e.state === "active");
+  const employee = d.employees.find(
+    (e) => e.roleId === role?.id && e.state === "active" && (!props.employeeId || e.id === props.employeeId),
+  );
   const [shifts, setShifts] = useState<Shift[]>();
   const [reload, setReload] = useState(0);
   const [loadError, setLoadError] = useState(false);
@@ -226,7 +228,7 @@ export function MarketingShiftAction(props: HomeCardProps) {
 
 // When the owner approves the goal ladder, the employee says what they'll do with it (docs/adr/0185).
 export function MarketingLadderApproved({ snapshot, employee }: { snapshot: Snapshot; employee: Employee }) {
-  const props = { snapshot, refresh: async () => {}, openWork: () => {}, openChat: () => {} };
+  const props = { snapshot, refresh: async () => {}, openWork: () => {}, openChat: () => {}, employeeId: employee.id };
   const { shift } = useShift(props);
   const d = snapshot.data;
   const department = d.departments.find((x) => x.id === employee.departmentId);
@@ -253,7 +255,7 @@ export function MarketingLadderApproved({ snapshot, employee }: { snapshot: Snap
 // The employee's own words in their note (2026-11-06): today's focus from this shift's latest round, and when the next
 // round is. On shift, the note no longer says "I'm free".
 export function MarketingNoteLine({ snapshot, employee }: { snapshot: Snapshot; employee: Employee }) {
-  const props = { snapshot, refresh: async () => {}, openWork: () => {}, openChat: () => {} };
+  const props = { snapshot, refresh: async () => {}, openWork: () => {}, openChat: () => {}, employeeId: employee.id };
   const { role, employee: lead, shift } = useShift(props);
   if (!role || !shift || lead?.id !== employee.id) return null;
   const d = snapshot.data;
@@ -357,8 +359,11 @@ function ShiftCard({
       setBusy(false);
     }
   };
-  const rounds = d.tasks.filter((t) => t.threadId === shift.threadId && t.skill === morningSkill);
-  const round = rounds.at(-1);
+  const rounds = d.tasks.filter((t) => t.threadId === shift.threadId && t.skill === morningSkill && !t.revision);
+  const original = rounds.at(-1);
+  const latest = currentGoalWork(d.tasks, original?.id);
+  const round = latest && d.artifacts.some((entry) => entry.taskId === latest.id) ? latest : original;
+  const pendingRevision = latest && latest.id !== round?.id ? latest : undefined;
   const artifact =
     round && d.artifacts.filter((a) => a.taskId === round.id && !["superseded", "revoked"].includes(a.state)).at(-1);
   const left = shift.definition.occurrences - shift.consumed;
@@ -452,6 +457,7 @@ function ShiftCard({
             <div className="fe-msg-content">
               {error && <p role="alert">{error}</p>}
               {content}
+              {pendingRevision && <button onClick={() => openWork(pendingRevision)}>Open requested changes</button>}
               {!running && !stale ? (
                 <p className="co-muted">That was my last round on this shift.</p>
               ) : artifact && next ? (
@@ -532,6 +538,7 @@ function ShiftCard({
           changed={changed}
         />
       )}
+      {pendingRevision && <button onClick={() => openWork(pendingRevision)}>Open requested changes</button>}
       {(stale || !running) && ready && (
         <Offer
           snapshot={snapshot}
@@ -993,7 +1000,7 @@ function Report({
   }
 
   return (
-    <div className="co-shift-report">
+    <div className="co-shift-report" data-round-id={round.id}>
       {voice ? (
         <p className="co-round-hello">{greeting(roundStarted)} Here’s my round for today.</p>
       ) : (

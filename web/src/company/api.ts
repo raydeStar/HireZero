@@ -8,6 +8,8 @@ export type Employee = {
   roleId: string;
   name: string;
   responsibility: string;
+  roleTitle?: string | null;
+  successMeasure?: string | null;
   state: string;
   version: number;
   // The owner's edit of their personality; null or missing uses the role's soul (docs/adr/0184).

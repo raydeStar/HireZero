@@ -25,6 +25,7 @@ export type HomeCardProps = {
   onAnswer?: (question: string) => void;
   // In the desk: the conversation on screen, so a card can tell what that thread already shows.
   threadId?: string;
+  employeeId?: string;
 };
 // A new company's first screen (docs/adr/0186): a guide that sets the company up in chat and hires its first teammate.
 export type OnboardingProps = {

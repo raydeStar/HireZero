@@ -11,6 +11,7 @@ export function ArtifactRevision({
   onCreated,
   suggestedFeedback,
   label,
+  inline = false,
 }: {
   artifact: Artifact;
   canRevise: boolean;
@@ -19,6 +20,7 @@ export function ArtifactRevision({
   onCreated?: (task: Work) => void;
   suggestedFeedback?: string;
   label?: string;
+  inline?: boolean;
 }) {
   const key = `hirezero-artifact-feedback-v1:${company() || "local-company"}:${artifact.id}:${artifact.version}`;
   const [open, setOpen] = useState(false);
@@ -34,12 +36,12 @@ export function ArtifactRevision({
   const trigger = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (open) {
+    if (open && !inline) {
       input.current?.focus();
       input.current?.scrollIntoView({ block: "nearest" });
     } else if (wasOpen.current) trigger.current?.focus();
     wasOpen.current = open;
-  }, [open]);
+  }, [open, inline]);
   function change(value: string) {
     setFeedback(value);
     try {
@@ -72,7 +74,7 @@ export function ArtifactRevision({
       lock.current = false;
     }
   }
-  return open ? (
+  return open || inline ? (
     <form
       className="co-revision-feedback"
       onSubmit={(event) => {
@@ -84,6 +86,7 @@ export function ArtifactRevision({
         What should change?
         <textarea
           ref={input}
+          className={inline ? "co-task-feedback-input" : undefined}
           required
           maxLength={4000}
           rows={4}
@@ -100,15 +103,17 @@ export function ArtifactRevision({
       <p className="co-muted">
         {canRevise
           ? "We save your notes and set up a new version. You confirm it before it runs, and this draft stays in your history."
-          : "Saves your feedback with this result. Plan, recurring and repository work keep their separate revision workflows."}
+          : "Saves your feedback with this result for review."}
       </p>
       <div className="co-actions">
         <button type="submit" disabled={busy || !feedback.trim()}>
           {canRevise ? "Create revision request" : "Save requested changes"}
         </button>
-        <button type="button" disabled={busy} onClick={() => setOpen(false)}>
-          Keep draft and close
-        </button>
+        {!inline && (
+          <button type="button" disabled={busy} onClick={() => setOpen(false)}>
+            Keep draft and close
+          </button>
+        )}
       </div>
     </form>
   ) : (

@@ -41,19 +41,20 @@ public sealed partial class CompanyStore
         var source = Need<CompanyTask>(db, artifact.TaskId);
         var employee = Need<CompanyEmployee>(db, source.EmployeeId);
         var feedback = Text(command.Body, 4000);
+        var role = Role(employee.RoleId);
         if (
             source.Kind != "work"
             || source.State != "awaiting_review"
             || source.PlanId is not null
             || source.MeetingId is not null
-            || source.ScheduleRunId is not null
+            || (source.ScheduleRunId is not null && !role.ShiftSkills.Contains(source.Skill))
             || source.Resource is not null
             || source.Dependencies.Length != 0
-            || !Role(employee.RoleId).MeasuredSkills.Contains(source.Skill)
+            || !role.MeasuredSkills.Contains(source.Skill)
             || artifact.State is not ("needs_review" or "changes_requested")
         )
             throw new WorkspaceException(
-                "Prepare a revision of an independent internal draft. Plan, recurring and repository work keep their separate review workflows.",
+                "Prepare a revision of an independent internal draft or a shift report. Plan, repository and other recurring work use their own review workflows.",
                 409
             );
         if (artifact.Body.Length > 12000)
@@ -80,6 +81,7 @@ public sealed partial class CompanyStore
             RequestedModelRoute = source.RequestedModelRoute ?? source.ModelRoute,
             Revision = new(source.Id, artifact.Id, artifact.Version, artifact.Digest, feedback),
             GoalWebsiteLookupId = source.GoalWebsiteLookupId,
+            RoleScope = source.RoleScope ?? EmployeeRoleScope(employee),
         };
         // Keep every owner's note, but never turn a family tree into an unbounded prompt.
         _ = EarlierRevisionFeedback(db, revision);

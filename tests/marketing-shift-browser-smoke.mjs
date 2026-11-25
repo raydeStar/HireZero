@@ -1030,6 +1030,147 @@ try {
     "paused",
   );
   await text("Rewrite the shop page's opening lines");
+  // The veto was revoked after the second report captured it. Take the final round from the current directions.
+  const paused = (
+    await fetch(url + "/api/company/schedules").then((response) =>
+      response.json(),
+    )
+  ).find((item) => item.id === shift.id);
+  await command("schedule.review", {
+    id: paused.id,
+    expectedVersion: paused.version,
+    digest: paused.digest,
+    decision: "authorize-recurring-soft-limits",
+  });
+  await advance(shift.id);
+  const currentRound = await until(async () => {
+    const data = (await dashboard()).data;
+    const rounds = data.tasks.filter(
+      (task) => task.skill === "marketing-morning",
+    );
+    if (
+      rounds.length === 3 &&
+      data.artifacts.some((artifact) => artifact.taskId === rounds[2].id)
+    )
+      return rounds[2];
+  }, "the final round reflects the current owner directions");
+  await click("Back to chat");
+  const currentProposal = `.co-desk [data-round-id="${currentRound.id}"] .co-shift-jobs > li:first-child button.co-primary`;
+  await until(
+    () =>
+      evaluate(`!!document.querySelector(${JSON.stringify(currentProposal)})`),
+    "current proposal appears on the Desk",
+  );
+  await evaluate(
+    `document.querySelector(${JSON.stringify(currentProposal)}).click()`,
+  );
+  await until(
+    () => evaluate("!!document.querySelector('.co-work-window')"),
+    "morning report opens its task",
+  );
+  const originalRoundId = await evaluate(
+    "new URLSearchParams(location.search).get('work')",
+  );
+  assert.equal(
+    originalRoundId,
+    currentRound.id,
+    "The Desk opens the current saved round",
+  );
+  const originalArtifact = (await dashboard()).data.artifacts.find(
+    (item) => item.taskId === originalRoundId,
+  );
+  assert.match(originalArtifact.body, /starter kit has everything/);
+  await evaluate(
+    "[...document.querySelectorAll('.co-task-panels button')].find(b=>b.textContent==='Conversation').click()",
+  );
+  await fill(
+    ".co-task-composer textarea",
+    "We already have enough sponsors. Replace that priority with repair capacity. Draft a volunteer repair shift invitation and measure confirmed repair leads.",
+  );
+  await click("Create revision request");
+  await until(
+    () =>
+      evaluate(
+        `new URLSearchParams(location.search).get('work')!==${JSON.stringify(originalRoundId)}`,
+      ),
+    "saved revision opens separately",
+  );
+  const revisionId = await evaluate(
+    "new URLSearchParams(location.search).get('work')",
+  );
+  const requested = (await dashboard()).data;
+  assert.equal(
+    requested.tasks.find((item) => item.id === revisionId).revision
+      .sourceTaskId,
+    originalRoundId,
+  );
+  assert.equal(
+    requested.measured.some((item) => item.taskId === revisionId),
+    false,
+    "A correction does not authorize work",
+  );
+  assert.equal(
+    requested.artifacts.find((item) => item.id === originalArtifact.id).body,
+    originalArtifact.body,
+  );
+  await click("Prepare job for review");
+  await click("Review task and context");
+  await until(
+    () =>
+      evaluate(
+        "!!document.querySelector('.co-work-window .co-packet .co-packet-fields')",
+      ),
+    "review packet visible",
+  );
+  const authorizeCheckbox =
+    '.co-work-window .co-measured input[type="checkbox"]:enabled';
+  await until(
+    () =>
+      evaluate(
+        `!!document.querySelector(${JSON.stringify(authorizeCheckbox)})`,
+      ),
+    "review acknowledgment available",
+  );
+  await evaluate(
+    `document.querySelector(${JSON.stringify(authorizeCheckbox)}).click()`,
+  );
+  await click("Authorize and run one job");
+  await text("Recruit two volunteer repair leads");
+  await text("Help get our workshop tools ready");
+  await capture("marketing-shift-revised-proposal");
+  await click("Approve draft");
+  await click("Mark as done");
+  await send("Page.reload");
+  await until(
+    () =>
+      evaluate(
+        "!!document.querySelector('.co-work-window [data-task-state=completed]')",
+      ),
+    "approved result reopens after refresh",
+  );
+  await text("Help get our workshop tools ready");
+  await evaluate(
+    "[...document.querySelectorAll('.co-task-panels button')].find(b=>b.textContent==='Evidence').click()",
+  );
+  await until(
+    () =>
+      evaluate(
+        "!!document.querySelector('.co-work-window .co-task-business-context')",
+      ),
+    "saved evidence reopens",
+  );
+  const approvedRevision = (await dashboard()).data.artifacts.find(
+    (item) => item.taskId === revisionId,
+  );
+  assert.equal(approvedRevision.state, "approved");
+  assert.match(approvedRevision.body, /confirmed repair leads/);
+  assert.doesNotMatch(approvedRevision.body, /the starter kit has everything/);
+  assert.equal(
+    (await fetch(url + "/api/company/schedules").then((r) => r.json())).find(
+      (item) => item.id === shift.id,
+    ).state,
+    "completed",
+  );
   assert.deepEqual(errors, []);
   await fs.writeFile(
     path.join(repo, "test-results/marketing-shift-browser.json"),
@@ -1048,6 +1189,8 @@ try {
         correctionAndVetoSurviveReloadAndNextRound: true,
         failedShiftLookupHasReadOnlyRetry: true,
         correctionTargetsSelectedProposal: true,
+        taskCorrectionChangesProposalAndDeliverable: true,
+        approvedRevisionReopensWithEvidence: true,
         vetoKeepsDraftReadableAndBlocksUnstartedJob: true,
         rawDraftUnchanged: true,
         undoStartsNothing: true,

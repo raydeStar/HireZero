@@ -12,12 +12,14 @@ export function ArtifactSources({
   artifact,
   entry,
   children,
+  expanded = false,
 }: {
   artifact: Artifact;
   entry?: MeasuredEntry;
   children: ReactNode;
+  expanded?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(expanded);
   const [packet, setPacket] = useState<SavedPacket>();
   const [loadedKey, setLoadedKey] = useState("");
   const [error, setError] = useState("");
@@ -61,6 +63,7 @@ export function ArtifactSources({
   return (
     <details
       className="co-draft-provenance"
+      open={open}
       onToggle={(event) => {
         if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
       }}

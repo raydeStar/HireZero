@@ -22,6 +22,8 @@ type Draft = {
   departmentId: string;
   departmentName: string;
   responsibility: string;
+  roleTitle: string;
+  successMeasure: string;
   employeeId: string;
   createdDepartmentId?: string;
   values: Record<string, string>;
@@ -37,6 +39,7 @@ function fresh(
   role = snapshot.data.roles.filter(hireable).find((r) => !r.unavailableReason)?.id ?? "",
 ): Draft {
   const defaults = suggestion(snapshot, role);
+  const module = snapshot.data.roles.find((entry) => entry.id === role);
   const setup = businessSetup(snapshot, role);
   return {
     role,
@@ -44,6 +47,8 @@ function fresh(
     departmentId: "new",
     departmentName: defaults?.department || "",
     responsibility: setup?.responsibility || defaults?.responsibility || "",
+    roleTitle: module?.name ?? "",
+    successMeasure: module?.kpis?.[0]?.name ?? "",
     employeeId: "",
     values: setup?.values || {},
     knowledgeId: "",
@@ -83,7 +88,9 @@ function untouched(snapshot: Snapshot, draft: Draft) {
     draft.name === defaults.name &&
     draft.departmentId === defaults.departmentId &&
     draft.departmentName === defaults.departmentName &&
-    draft.responsibility === defaults.responsibility
+    draft.responsibility === defaults.responsibility &&
+    draft.roleTitle === defaults.roleTitle &&
+    draft.successMeasure === defaults.successMeasure
   );
 }
 function anchoredHere(snapshot: Snapshot, draft: Draft) {
@@ -135,7 +142,7 @@ function acceptedDraft(draft: Draft, action: string, result: unknown): Draft {
     next.employeeId = item.id;
     next.step = "context";
   }
-  if (action === "employee.update") next.step = "context";
+  if (action === "employee.update" || action === "employee.role-settings") next.step = "context";
   if (action === "knowledge.save") {
     next.knowledgeId = item.id;
     next.step = "review";
@@ -230,6 +237,8 @@ export function HireOnboarding({
       name: employee.name,
       departmentId: employee.departmentId,
       responsibility: employee.responsibility,
+      roleTitle: employee.roleTitle ?? "",
+      successMeasure: employee.successMeasure ?? "",
       values: valuesOf(context),
       knowledgeId: context?.id || "",
       step: context ? "review" : "context",
@@ -359,11 +368,13 @@ export function HireOnboarding({
       return;
     }
     if (person) {
-      await save("employee.update", {
+      await save("employee.role-settings", {
         id: person.id,
         expectedVersion: person.version,
         name: draft.name.trim(),
         responsibility: draft.responsibility.trim(),
+        roleTitle: draft.roleTitle.trim(),
+        successMeasure: draft.successMeasure.trim(),
       });
       return;
     }
@@ -375,6 +386,8 @@ export function HireOnboarding({
       roleId: current.current.role,
       departmentId: current.current.departmentId,
       responsibility: current.current.responsibility.trim(),
+      roleTitle: current.current.roleTitle.trim(),
+      successMeasure: current.current.successMeasure.trim(),
     });
   }
   const unavailable = person?.state === "paused" || person?.state === "retired";
@@ -439,7 +452,12 @@ export function HireOnboarding({
       {draft.step === "profile" && (
         <p className="co-muted">Hiring creates a private chat. AI work and spending need separate approval.</p>
       )}
-      {setup && draft.step === "profile" && <p className="co-hire-status">{setup.reason}</p>}
+      {draft.step === "profile" && (
+        <p className="co-hire-status">
+          {setup?.reason ?? "Starting suggestions come from the selected role and its measures."}
+          {setup && " Based on your approved company brief."}
+        </p>
+      )}
       {ready && (
         <p className="co-hire-done-lead">
           Welcome to the team. {person.name} joined <b>{department?.name}</b>, and everything they need to start is in
@@ -512,12 +530,14 @@ export function HireOnboarding({
               <select
                 value={draft.role}
                 disabled={profilePinned}
-                onChange={(e) =>
-                  change({
-                    ...fresh(snapshot, e.target.value),
-                    departmentId: suggestedDepartment(snapshot, e.target.value),
-                  })
-                }
+                onChange={(e) => {
+                  const prior = initialDraft(snapshot, draft.role);
+                  const next = initialDraft(snapshot, e.target.value);
+                  for (const field of ["name", "roleTitle", "responsibility", "successMeasure"] as const) {
+                    if (draft[field] !== prior[field]) next[field] = draft[field];
+                  }
+                  change(next);
+                }}
               >
                 {data.roles.filter(hireable).map((r) => (
                   <option key={r.id} value={r.id} disabled={!!r.unavailableReason}>
@@ -534,6 +554,14 @@ export function HireOnboarding({
                 maxLength={100}
                 value={draft.name}
                 onChange={(e) => change({ ...draft, name: e.target.value })}
+              />
+            </label>
+            <label>
+              Role title
+              <input
+                maxLength={100}
+                value={draft.roleTitle}
+                onChange={(e) => change({ ...draft, roleTitle: e.target.value })}
               />
             </label>
             <label>
@@ -572,6 +600,14 @@ export function HireOnboarding({
                 maxLength={1000}
                 value={draft.responsibility}
                 onChange={(e) => change({ ...draft, responsibility: e.target.value })}
+              />
+            </label>
+            <label>
+              Success measure
+              <input
+                maxLength={300}
+                value={draft.successMeasure}
+                onChange={(e) => change({ ...draft, successMeasure: e.target.value })}
               />
             </label>
           </fieldset>

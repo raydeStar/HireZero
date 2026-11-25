@@ -26,6 +26,9 @@ import { defaultAllowance, spendText, SpendLimit } from "./allowance";
 import { customerView } from "./audience";
 import { Fold, isLong } from "./Fold";
 import { Personality } from "./Personality";
+import { ArtifactRevision } from "./ArtifactRevision";
+import { workTitle } from "./Cockpit";
+import { canRequestRevision, pendingDraft } from "./workRevision";
 
 export type ConversationDraft = {
   body: string;
@@ -37,6 +40,7 @@ export type ConversationDraft = {
   allowance?: string;
   modelRoute?: string;
   attachments?: ConversationAttachment[];
+  reviewTaskId?: string;
 };
 const emptyDraft = (): ConversationDraft => ({
   body: "",
@@ -209,6 +213,14 @@ export function CompanyConversation({
     shownThread = company ? companyThread?.id : thread;
   const tasks = d.tasks.filter((t) => t.employeeId === target?.id && t.threadId === shownThread),
     artifacts = d.artifacts.filter((a) => tasks.some((t) => t.id === a.taskId));
+  const taskDrafts =
+    !company && employee && onShowWork && privateReady
+      ? d.tasks
+          .filter((task) => task.employeeId === employee.id && canRequestRevision(task, role))
+          .map((task) => ({ task, artifact: pendingDraft(task, d.artifacts) }))
+          .filter((record) => record.artifact?.state === "needs_review")
+      : [];
+  const review = taskDrafts.find(({ task }) => task.id === draft.reviewTaskId);
   const messages =
     shown?.messages.filter((m) => m.author === "owner" || !artifacts.some((a) => a.body === m.body)) ?? [];
   // Work sits after the latest shown message at its watermark, so a revision whose watermark is a hidden result
@@ -413,6 +425,7 @@ export function CompanyConversation({
     ) : (
       <ConversationJob
         key={task.id}
+        collapseEmptyDraft={!company}
         task={task}
         snapshot={snapshot}
         busy={busy}
@@ -682,303 +695,343 @@ export function CompanyConversation({
               {notice}
             </p>
           )}
-          <form
-            className="co-composer-form"
-            onInvalidCapture={(event) => {
-              const options = (event.target as HTMLElement).closest(
-                ".co-composer-options",
-              ) as HTMLDetailsElement | null;
-              if (options) options.open = true;
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send();
-            }}
-          >
-            {structured ? (
-              <details open className="co-brief-composer">
-                <summary>{structured.label}</summary>
-                <structured.Editor value={draft.brief} onChange={(brief) => update({ brief })} />
-              </details>
-            ) : null}
-            {attached.length > 0 && (
-              <div className="co-attachments" aria-label="Attached text">
-                <small>Only this text goes with your message. Check recognition and remove anything private.</small>
-                {attached.map((file, index) => (
-                  <details key={index} open className="co-attachment">
-                    <summary>
-                      {file.name} · {file.kind === "image-ocr" ? "screenshot text" : "document text"}
-                    </summary>
-                    <label>
-                      {file.kind === "image-ocr" ? "Recognized text (editable)" : "Extracted text (editable)"}
-                      <textarea
-                        rows={4}
-                        value={file.text}
-                        onChange={(e) =>
-                          update({
-                            attachments: attached.map((item, i) =>
-                              i === index ? { ...item, text: e.target.value } : item,
-                            ),
-                          })
-                        }
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      aria-label={"Remove " + file.name}
-                      onClick={() => update({ attachments: attached.filter((_, i) => i !== index) })}
-                    >
-                      <X size={14} /> Remove
-                    </button>
-                  </details>
-                ))}
-                <small>
-                  {attachmentBytes(attached).toLocaleString()} / 6,000 bytes · Images and formatting are not sent; only
-                  the text you see here.
-                </small>
-              </div>
-            )}
-            {!company && draft.skill === "chat" && (
-              <input
-                ref={filePicker}
-                type="file"
-                hidden
-                aria-label="Choose attachment"
-                accept={attachmentAccept}
-                onChange={(e) => {
-                  void attach(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            )}
-            {/* One box, as in other chat apps: the message, then a + that holds attaching, tools and reply options,
-                and the send button (owner feedback, 2026-10-31). */}
-            <div className="fe-composer">
-              {!structured && (
-                <textarea
-                  ref={input}
-                  aria-label={company ? "Company message" : "Message to " + (employee?.name || "employee")}
-                  rows={2}
-                  maxLength={4000}
-                  required
-                  value={draft.body}
-                  disabled={busy || (!company && (!privateReady || employee?.state !== "active"))}
-                  onChange={(e) => update({ body: e.target.value })}
-                  onPaste={(e) => {
-                    const file = Array.from(e.clipboardData.files).find((file) => file.type.startsWith("image/"));
-                    if (file && !company && draft.skill === "chat") {
-                      e.preventDefault();
-                      void attach(file);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      void send();
-                    }
-                  }}
-                  placeholder={
-                    company ? "Message your company…" : "Message " + (employee?.name || "this employee") + "…"
-                  }
-                />
+          {taskDrafts.length > 0 && (
+            <div className="co-composer-target">
+              <label>
+                Send to{" "}
+                <select
+                  value={review?.task.id ?? ""}
+                  onChange={(event) => update({ reviewTaskId: event.target.value })}
+                >
+                  <option value="">General conversation</option>
+                  {taskDrafts.map(({ task, artifact }) => (
+                    <option key={task.id} value={task.id}>
+                      {workTitle(snapshot, task)} · {task.id} · draft {artifact?.version}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {review && (
+                <button className="co-link" type="button" onClick={() => onShowWork?.(review.task)}>
+                  Open task
+                </button>
               )}
-              <div className="co-composer-bar">
-                <details className="co-composer-options" ref={options}>
-                  <summary aria-label="Attach, tools and options" title="Attach, tools and options">
-                    <Plus size={18} aria-hidden="true" />
-                  </summary>
-                  <div className="co-composer-menu">
-                    {!company && draft.skill === "chat" && (
+            </div>
+          )}
+          {review?.artifact ? (
+            <ArtifactRevision
+              key={`${review.artifact.id}:${review.artifact.version}`}
+              inline
+              canRevise
+              artifact={review.artifact}
+              busy={busy}
+              run={run}
+              onCreated={(task) => {
+                update({ reviewTaskId: "" });
+                if (mounted.current) onShowWork?.(task);
+              }}
+            />
+          ) : (
+            <form
+              className="co-composer-form"
+              onInvalidCapture={(event) => {
+                const options = (event.target as HTMLElement).closest(
+                  ".co-composer-options",
+                ) as HTMLDetailsElement | null;
+                if (options) options.open = true;
+              }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send();
+              }}
+            >
+              {structured ? (
+                <details open className="co-brief-composer">
+                  <summary>{structured.label}</summary>
+                  <structured.Editor value={draft.brief} onChange={(brief) => update({ brief })} />
+                </details>
+              ) : null}
+              {attached.length > 0 && (
+                <div className="co-attachments" aria-label="Attached text">
+                  <small>Only this text goes with your message. Check recognition and remove anything private.</small>
+                  {attached.map((file, index) => (
+                    <details key={index} open className="co-attachment">
+                      <summary>
+                        {file.name} · {file.kind === "image-ocr" ? "screenshot text" : "document text"}
+                      </summary>
+                      <label>
+                        {file.kind === "image-ocr" ? "Recognized text (editable)" : "Extracted text (editable)"}
+                        <textarea
+                          rows={4}
+                          value={file.text}
+                          onChange={(e) =>
+                            update({
+                              attachments: attached.map((item, i) =>
+                                i === index ? { ...item, text: e.target.value } : item,
+                              ),
+                            })
+                          }
+                        />
+                      </label>
                       <button
                         type="button"
-                        className="co-composer-item"
-                        disabled={busy || readingFile || !privateReady || attached.length >= 3}
-                        onClick={() => {
-                          closeOptions();
-                          filePicker.current?.click();
-                        }}
+                        aria-label={"Remove " + file.name}
+                        onClick={() => update({ attachments: attached.filter((_, i) => i !== index) })}
                       >
-                        <Paperclip size={16} aria-hidden="true" />
-                        <span>
-                          Attach a file
-                          <small>
-                            A screenshot, PDF, Word, text or Markdown file. You can also paste a screenshot.
-                          </small>
-                        </span>
+                        <X size={14} /> Remove
                       </button>
-                    )}
-                    {hasTools && (
-                      <button type="button" className="co-composer-item" onClick={openTools}>
-                        <Zap size={16} aria-hidden="true" />
-                        <span>
-                          Tools
-                          <small>Read-only lookups {employee?.name} can run, with results back for your review.</small>
-                        </span>
-                      </button>
-                    )}
-                    <div className="co-composer-tools">
-                      {company ? (
-                        <label>
-                          Reply as
-                          <select value={draft.recipient} onChange={(e) => update({ recipient: e.target.value })}>
-                            <option value="">Save owner note only</option>
-                            {d.employees
-                              .filter((e) => e.state === "active")
-                              .map((e) => (
-                                <option key={e.id} value={e.id}>
-                                  {e.name} · company context
-                                </option>
+                    </details>
+                  ))}
+                  <small>
+                    {attachmentBytes(attached).toLocaleString()} / 6,000 bytes · Images and formatting are not sent;
+                    only the text you see here.
+                  </small>
+                </div>
+              )}
+              {!company && draft.skill === "chat" && (
+                <input
+                  ref={filePicker}
+                  type="file"
+                  hidden
+                  aria-label="Choose attachment"
+                  accept={attachmentAccept}
+                  onChange={(e) => {
+                    void attach(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              )}
+              {/* One box, as in other chat apps: the message, then a + that holds attaching, tools and reply options,
+                and the send button (owner feedback, 2026-10-31). */}
+              <div className="fe-composer">
+                {!structured && (
+                  <textarea
+                    ref={input}
+                    aria-label={company ? "Company message" : "Message to " + (employee?.name || "employee")}
+                    rows={2}
+                    maxLength={4000}
+                    required
+                    value={draft.body}
+                    disabled={busy || (!company && (!privateReady || employee?.state !== "active"))}
+                    onChange={(e) => update({ body: e.target.value })}
+                    onPaste={(e) => {
+                      const file = Array.from(e.clipboardData.files).find((file) => file.type.startsWith("image/"));
+                      if (file && !company && draft.skill === "chat") {
+                        e.preventDefault();
+                        void attach(file);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        void send();
+                      }
+                    }}
+                    placeholder={
+                      company ? "Message your company…" : "Message " + (employee?.name || "this employee") + "…"
+                    }
+                  />
+                )}
+                <div className="co-composer-bar">
+                  <details className="co-composer-options" ref={options}>
+                    <summary aria-label="Attach, tools and options" title="Attach, tools and options">
+                      <Plus size={18} aria-hidden="true" />
+                    </summary>
+                    <div className="co-composer-menu">
+                      {!company && draft.skill === "chat" && (
+                        <button
+                          type="button"
+                          className="co-composer-item"
+                          disabled={busy || readingFile || !privateReady || attached.length >= 3}
+                          onClick={() => {
+                            closeOptions();
+                            filePicker.current?.click();
+                          }}
+                        >
+                          <Paperclip size={16} aria-hidden="true" />
+                          <span>
+                            Attach a file
+                            <small>
+                              A screenshot, PDF, Word, text or Markdown file. You can also paste a screenshot.
+                            </small>
+                          </span>
+                        </button>
+                      )}
+                      {hasTools && (
+                        <button type="button" className="co-composer-item" onClick={openTools}>
+                          <Zap size={16} aria-hidden="true" />
+                          <span>
+                            Tools
+                            <small>
+                              Read-only lookups {employee?.name} can run, with results back for your review.
+                            </small>
+                          </span>
+                        </button>
+                      )}
+                      <div className="co-composer-tools">
+                        {company ? (
+                          <label>
+                            Reply as
+                            <select value={draft.recipient} onChange={(e) => update({ recipient: e.target.value })}>
+                              <option value="">Save owner note only</option>
+                              {d.employees
+                                .filter((e) => e.state === "active")
+                                .map((e) => (
+                                  <option key={e.id} value={e.id}>
+                                    {e.name} · company context
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        ) : (
+                          <label>
+                            Work type
+                            <select
+                              value={draft.skill}
+                              disabled={!privateReady || busy}
+                              onChange={(e) => update({ skill: e.target.value })}
+                            >
+                              {role?.skills
+                                .filter((s) => s !== "meeting-turn" && s !== "meeting-chair")
+                                .map((s) => (
+                                  <option key={s} value={s}>
+                                    {workName(role, s)}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        )}
+                        {eligible && (
+                          <label>
+                            Message action
+                            <select
+                              value={draft.delivery ?? "send"}
+                              onChange={(e) => update({ delivery: e.target.value })}
+                            >
+                              <option value="send">Send and get a reply</option>
+                              <option value="reply">Prepare one reply for review first</option>
+                              <option value="save">Save message only</option>
+                            </select>
+                          </label>
+                        )}
+                        {reply && (
+                          <ModelChoice
+                            options={snapshot.capabilities.modelChoices}
+                            value={draft.modelRoute ?? ""}
+                            onChange={(modelRoute) => update({ modelRoute, allowance: undefined })}
+                          />
+                        )}
+                        {reply && (
+                          <SpendLimit
+                            cents={cents}
+                            value={allowanceValue}
+                            onChange={(allowance) => update({ allowance })}
+                          />
+                        )}
+                        {!company && (
+                          <details className="co-evidence">
+                            <summary>Evidence ({draft.evidence.length})</summary>
+                            {!d.artifacts.some((a) => a.state === "approved") && (
+                              <p className="co-muted">
+                                No approved results yet. Approve a result to include it as evidence here.
+                              </p>
+                            )}
+                            {d.artifacts
+                              .filter((a) => a.state === "approved")
+                              .map((a) => (
+                                <label className="co-check" key={a.id}>
+                                  <input
+                                    type="checkbox"
+                                    checked={draft.evidence.includes(a.id)}
+                                    onChange={(e) =>
+                                      update({
+                                        evidence: e.target.checked
+                                          ? [...draft.evidence, a.id]
+                                          : draft.evidence.filter((id) => id !== a.id),
+                                      })
+                                    }
+                                  />
+                                  {d.employees.find((e) => e.id === a.employeeId)?.name}: {a.body.slice(0, 80)}
+                                </label>
                               ))}
-                          </select>
-                        </label>
-                      ) : (
-                        <label>
-                          Work type
-                          <select
-                            value={draft.skill}
-                            disabled={!privateReady || busy}
-                            onChange={(e) => update({ skill: e.target.value })}
-                          >
-                            {role?.skills
-                              .filter((s) => s !== "meeting-turn" && s !== "meeting-chair")
-                              .map((s) => (
-                                <option key={s} value={s}>
-                                  {workName(role, s)}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                      )}
-                      {eligible && (
-                        <label>
-                          Message action
-                          <select
-                            value={draft.delivery ?? "send"}
-                            onChange={(e) => update({ delivery: e.target.value })}
-                          >
-                            <option value="send">Send and get a reply</option>
-                            <option value="reply">Prepare one reply for review first</option>
-                            <option value="save">Save message only</option>
-                          </select>
-                        </label>
-                      )}
-                      {reply && (
-                        <ModelChoice
-                          options={snapshot.capabilities.modelChoices}
-                          value={draft.modelRoute ?? ""}
-                          onChange={(modelRoute) => update({ modelRoute, allowance: undefined })}
-                        />
-                      )}
-                      {reply && (
-                        <SpendLimit
-                          cents={cents}
-                          value={allowanceValue}
-                          onChange={(allowance) => update({ allowance })}
-                        />
-                      )}
-                      {!company && (
-                        <details className="co-evidence">
-                          <summary>Evidence ({draft.evidence.length})</summary>
-                          {!d.artifacts.some((a) => a.state === "approved") && (
-                            <p className="co-muted">
-                              No approved results yet. Approve a result to include it as evidence here.
-                            </p>
-                          )}
-                          {d.artifacts
-                            .filter((a) => a.state === "approved")
-                            .map((a) => (
-                              <label className="co-check" key={a.id}>
-                                <input
-                                  type="checkbox"
-                                  checked={draft.evidence.includes(a.id)}
-                                  onChange={(e) =>
-                                    update({
-                                      evidence: e.target.checked
-                                        ? [...draft.evidence, a.id]
-                                        : draft.evidence.filter((id) => id !== a.id),
-                                    })
-                                  }
-                                />
-                                {d.employees.find((e) => e.id === a.employeeId)?.name}: {a.body.slice(0, 80)}
-                              </label>
-                            ))}
-                        </details>
-                      )}
+                          </details>
+                        )}
+                      </div>
+                      <p className="co-composer-disclosure">
+                        {sendNow
+                          ? "Send is your one sign-off: it authorizes one text reply within the spend limit. Nothing is posted, sent elsewhere or bought."
+                          : reply
+                            ? "Prepare reply makes no model call. You review the reply before anything is sent or spent."
+                            : "Saves your message without an AI reply."}
+                      </p>
                     </div>
-                    <p className="co-composer-disclosure">
-                      {sendNow
-                        ? "Send is your one sign-off: it authorizes one text reply within the spend limit. Nothing is posted, sent elsewhere or bought."
+                  </details>
+                  {/* What the message will do is never hidden: a setting changed from the plain default shows here. */}
+                  {readingFile && <span className="co-composer-chip">Reading the file…</span>}
+                  {(draft.skill !== "chat" || draft.delivery === "save" || draft.delivery === "reply") && (
+                    <button type="button" className="co-composer-chip" onClick={openOptions}>
+                      {draft.skill !== "chat"
+                        ? workName(role, draft.skill)
+                        : draft.delivery === "save"
+                          ? "Save only"
+                          : "Review first"}
+                    </button>
+                  )}
+                  {sendNow && !customerView() && (
+                    <span className="co-composer-chip co-composer-limit" title="The most this reply can cost">
+                      {spendText(cents, Number(allowanceValue))}
+                    </span>
+                  )}
+                  <span className="co-composer-spacer" />
+                  <button
+                    className="fe-send"
+                    type="submit"
+                    aria-label={
+                      sendNow
+                        ? "Send and authorize one reply"
                         : reply
-                          ? "Prepare reply makes no model call. You review the reply before anything is sent or spent."
-                          : "Saves your message without an AI reply."}
-                    </p>
-                  </div>
-                </details>
-                {/* What the message will do is never hidden: a setting changed from the plain default shows here. */}
-                {readingFile && <span className="co-composer-chip">Reading the file…</span>}
-                {(draft.skill !== "chat" || draft.delivery === "save" || draft.delivery === "reply") && (
-                  <button type="button" className="co-composer-chip" onClick={openOptions}>
-                    {draft.skill !== "chat"
-                      ? workName(role, draft.skill)
-                      : draft.delivery === "save"
-                        ? "Save only"
-                        : "Review first"}
+                          ? "Prepare reply for review"
+                          : company
+                            ? "Save company note"
+                            : draft.skill === "chat"
+                              ? "Save message"
+                              : "Assign work"
+                    }
+                    title={
+                      sendNow
+                        ? "Send: authorizes one reply within the spend limit"
+                        : reply
+                          ? "Prepare reply for review without a model call"
+                          : company
+                            ? "Save company note"
+                            : draft.skill === "chat"
+                              ? "Save message only"
+                              : "Assign work"
+                    }
+                    disabled={
+                      busy ||
+                      readingFile ||
+                      (!company && (!privateReady || employee?.state !== "active")) ||
+                      (!structured && !draft.body.trim())
+                    }
+                  >
+                    <ArrowUp size={17} aria-hidden="true" />
+                    <span>
+                      {sendNow
+                        ? "Send"
+                        : reply
+                          ? "Prepare reply"
+                          : company
+                            ? "Save company note"
+                            : draft.skill === "chat"
+                              ? "Save message"
+                              : "Assign work"}
+                    </span>
                   </button>
-                )}
-                {sendNow && !customerView() && (
-                  <span className="co-composer-chip co-composer-limit" title="The most this reply can cost">
-                    {spendText(cents, Number(allowanceValue))}
-                  </span>
-                )}
-                <span className="co-composer-spacer" />
-                <button
-                  className="fe-send"
-                  type="submit"
-                  aria-label={
-                    sendNow
-                      ? "Send and authorize one reply"
-                      : reply
-                        ? "Prepare reply for review"
-                        : company
-                          ? "Save company note"
-                          : draft.skill === "chat"
-                            ? "Save message"
-                            : "Assign work"
-                  }
-                  title={
-                    sendNow
-                      ? "Send: authorizes one reply within the spend limit"
-                      : reply
-                        ? "Prepare reply for review without a model call"
-                        : company
-                          ? "Save company note"
-                          : draft.skill === "chat"
-                            ? "Save message only"
-                            : "Assign work"
-                  }
-                  disabled={
-                    busy ||
-                    readingFile ||
-                    (!company && (!privateReady || employee?.state !== "active")) ||
-                    (!structured && !draft.body.trim())
-                  }
-                >
-                  <ArrowUp size={17} aria-hidden="true" />
-                  <span>
-                    {sendNow
-                      ? "Send"
-                      : reply
-                        ? "Prepare reply"
-                        : company
-                          ? "Save company note"
-                          : draft.skill === "chat"
-                            ? "Save message"
-                            : "Assign work"}
-                  </span>
-                </button>
+                </div>
               </div>
-            </div>
-          </form>
+            </form>
+          )}
           {reply && !allowanceValue && (
             <p className="fe-composer-hint">
               Set a spend limit for this reply under +. You review it before anything is sent.

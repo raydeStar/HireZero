@@ -64,6 +64,7 @@ public static class CompanyAccess
         "goal.context",
         "goal.lookup.start",
         "employee.update",
+        "employee.role-settings",
         "employee.lifecycle",
         "employee.personality",
         "knowledge.save",

@@ -392,7 +392,7 @@ public sealed partial class CompanyStore
                 Employee = employee.Id,
                 employee.Generation,
                 employee.RoleId,
-                employee.Responsibility,
+                Responsibility = EmployeeRoleScope(employee),
                 Department = department.Id,
                 Knowledge = knowledge.Id,
                 knowledge.Digest,
@@ -435,7 +435,7 @@ public sealed partial class CompanyStore
                 companyKnowledge.Body,
                 knowledge.Body,
                 Find<CompanyNotes>(db, employee.Id)?.Body ?? "",
-                employee.Responsibility,
+                EmployeeRoleScope(employee),
                 role.InstructionsForSkill?.Invoke(skill) ?? role.Instructions,
                 "",
                 evidenceText

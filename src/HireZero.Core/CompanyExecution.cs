@@ -212,7 +212,7 @@ public sealed partial class CompanyStore
                 e.Id,
                 e.RoleId,
                 t.ThreadId,
-                e.Responsibility,
+                t.RoleScope ?? EmployeeRoleScope(e),
                 t.CompanyKnowledgeId is null ? "" : Need<CompanyKnowledge>(db, t.CompanyKnowledgeId).Body,
                 "",
                 "",
@@ -262,7 +262,7 @@ public sealed partial class CompanyStore
                 e.Id,
                 e.RoleId,
                 t.ThreadId,
-                e.Responsibility,
+                t.RoleScope ?? EmployeeRoleScope(e),
                 t.CompanyKnowledgeId is null ? "" : Need<CompanyKnowledge>(db, t.CompanyKnowledgeId).Body,
                 companyConversation || t.KnowledgeId is null ? "" : Need<CompanyKnowledge>(db, t.KnowledgeId).Body,
                 companyConversation ? "" : Find<CompanyNotes>(db, e.Id)?.Body ?? "",
@@ -325,7 +325,7 @@ public sealed partial class CompanyStore
                         p.Name,
                         p.DepartmentId,
                         p.RoleId,
-                        p.Responsibility,
+                        EmployeeRoleScope(p),
                         p.State,
                         All<CompanyThread>(db)
                             .FirstOrDefault(thread => thread.EmployeeId == p.Id && thread.Scope == "employee")
@@ -354,14 +354,19 @@ public sealed partial class CompanyStore
         if (t.Revision is { } revisionRequest)
         {
             var priorFeedback = EarlierRevisionFeedback(db, t);
+            var previousDraft = Need<CompanyArtifact>(db, revisionRequest.ArtifactId);
+            var shiftContext =
+                Role(e.RoleId).ShiftSkills.Contains(t.Skill) && previousDraft.ContextId is { } contextId
+                    ? Need<CompanyContext>(db, contextId)
+                    : null;
             context = context with
             {
                 History = [],
-                Revision = new(
-                    revisionRequest,
-                    Need<CompanyArtifact>(db, revisionRequest.ArtifactId).Body,
-                    priorFeedback
-                ),
+                Revision = new(revisionRequest, previousDraft.Body, priorFeedback),
+                ScheduledOccurrence = shiftContext?.ScheduledOccurrence ?? context.ScheduledOccurrence,
+                FreshSignals = shiftContext?.FreshSignals ?? context.FreshSignals,
+                Scorecard = shiftContext?.Scorecard ?? context.Scorecard,
+                RecentWork = shiftContext?.RecentWork ?? context.RecentWork,
             };
             // Search the owner's bounded requirements, not inventions in the draft being corrected.
             referenceQuery = string.Join(

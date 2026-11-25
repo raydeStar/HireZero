@@ -152,7 +152,9 @@ public sealed partial class CompanyStore
                     role.Id,
                     Text(c.Name, 100),
                     Text(c.Responsibility, 1000),
-                    d.Knowledge is null ? "onboarding" : "active"
+                    d.Knowledge is null ? "onboarding" : "active",
+                    RoleTitle: OptionalRoleSetting(c.RoleTitle, 100),
+                    SuccessMeasure: OptionalRoleSetting(c.SuccessMeasure, 300)
                 );
                 Put(db, e);
                 var initial = new CompanyThread(Id(), e.Id, "Private conversation");
@@ -200,6 +202,48 @@ public sealed partial class CompanyStore
                     Stop(db, t, "canceled", "Employee authority changed.");
                 Event(db, "employee.changed", e.Id, e.Id, "Employee updated: " + e.Name + " (" + state + ")");
                 return e;
+            }
+            case "employee.role-settings":
+            {
+                var current = Need<CompanyEmployee>(db, c.Id);
+                Version(current.Version, c.ExpectedVersion);
+                if (current.State == "retired")
+                    throw new WorkspaceException("Retired employees remain read-only.");
+                var revised = current with
+                {
+                    Name = c.Name is null ? current.Name : Text(c.Name, 100),
+                    Responsibility = c.Responsibility is null ? current.Responsibility : Text(c.Responsibility, 1000),
+                    RoleTitle = c.RoleTitle is null ? current.RoleTitle : OptionalRoleSetting(c.RoleTitle, 100),
+                    SuccessMeasure = c.SuccessMeasure is null
+                        ? current.SuccessMeasure
+                        : OptionalRoleSetting(c.SuccessMeasure, 300),
+                };
+                if (revised == current)
+                    return current;
+                var scope = EmployeeRoleScope(current);
+                if (scope != EmployeeRoleScope(revised))
+                {
+                    // Fill the snapshot for old, unfinished records created before role settings existed.
+                    foreach (
+                        var task in All<CompanyTask>(db)
+                            .Where(t =>
+                                t.EmployeeId == current.Id
+                                && t.RoleScope is null
+                                && t.State is "queued" or "blocked" or "running"
+                            )
+                    )
+                        Put(db, task with { RoleScope = scope });
+                }
+                revised = revised with { Version = current.Version + 1 };
+                Put(db, revised);
+                Event(
+                    db,
+                    "employee.changed",
+                    revised.Id,
+                    revised.Id,
+                    "Role settings updated for " + revised.Name + "."
+                );
+                return revised;
             }
             // A personality edit changes tone, not authority: running work continues (ADR 0184).
             case "employee.personality":
@@ -684,6 +728,14 @@ public sealed partial class CompanyStore
                 throw new WorkspaceException("Selected evidence must be approved.");
     }
 
+    private static string? OptionalRoleSetting(string? value, int limit) =>
+        string.IsNullOrWhiteSpace(value) ? null : Text(value, limit);
+
+    private static string EmployeeRoleScope(CompanyEmployee employee) =>
+        employee.Responsibility
+        + (employee.RoleTitle is { } title ? "\nRole title: " + title : "")
+        + (employee.SuccessMeasure is { } measure ? "\nSuccess measure: " + measure : "");
+
     private CompanyTask NewTask(
         StoreConnection db,
         string employee,
@@ -749,7 +801,8 @@ public sealed partial class CompanyStore
             KnowledgeId: d.Knowledge,
             CompanyKnowledgeId: All<CompanyKnowledge>(db)
                 .LastOrDefault(k => k.DepartmentId is null && k.State == "approved")
-                ?.Id
+                ?.Id,
+            RoleScope: EmployeeRoleScope(e)
         );
         var execution = Role(e.RoleId).ExecutionSkills.Contains(skill);
         // Actions never call a model, so they carry no route.

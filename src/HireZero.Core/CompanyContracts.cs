@@ -75,7 +75,15 @@ public sealed record CompanyEmployee(
     int Version = 1,
     int Generation = 1,
     // The owner's edit of this employee's personality (ADR 0184); null uses the role's default soul.
-    string? Personality = null
+    string? Personality = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )]
+        string? RoleTitle = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )]
+        string? SuccessMeasure = null
 );
 
 public sealed record CompanyKnowledge(
@@ -158,7 +166,11 @@ public sealed record CompanyTask(
     // The member whose message started a conversation reply (docs/adr/0185): who the employee is talking with.
     [property: System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-    )] string? RequestedBy = null
+    )] string? RequestedBy = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )]
+        string? RoleScope = null
 );
 
 public sealed record CompanyTaskRevision(
@@ -442,7 +454,15 @@ public sealed record CompanyCommand(
     [property: System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     )]
-        CompanyAttachment[]? Attachments = null
+        CompanyAttachment[]? Attachments = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )]
+        string? RoleTitle = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )]
+        string? SuccessMeasure = null
 );
 
 // Runtime selection and task purpose are independent of employee role: a conversation is ordinary text work; only

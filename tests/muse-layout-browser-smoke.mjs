@@ -524,7 +524,7 @@ try {
     await evaluate(
       "document.querySelector('button.co-cockpit-toggle').getAttribute('aria-label')",
     ),
-    /^Open cockpit, 1 need you$/,
+    /^Open work queue, 1 need you$/,
   );
   await evaluate(
     "document.querySelector('button.co-cockpit-toggle').focus();document.querySelector('button.co-cockpit-toggle').click()",
@@ -540,7 +540,7 @@ try {
   );
   assert.equal(
     await evaluate("document.activeElement?.getAttribute('aria-label')"),
-    "Hide cockpit",
+    "Collapse work queue",
     "The visible close button receives initial focus",
   );
   await key("Tab");
@@ -701,7 +701,7 @@ try {
     mobile: false,
   });
   await evaluate(
-    "document.querySelector('.co-navigation button[aria-label=\"Company\"]').click()",
+    "document.querySelector('.co-navigation button[aria-label=\"Company wiki\"]').click()",
   );
   const hub = (label) =>
     evaluate(
@@ -922,9 +922,255 @@ try {
     "Hiring shortcuts do not create departments",
   );
 
+  const employee = afterHiring.data.employees.find(
+    (person) => person.roleId === "marketing",
+  );
+  const historyThread = afterHiring.data.threads.find(
+    (entry) =>
+      entry.employeeId === employee.id &&
+      (entry.scope ?? "employee") === "employee",
+  );
+  const command = async (action, fields) => {
+    const response = await fetch(url + "/api/company/commands", {
+      method: "POST",
+      headers: {
+        Origin: url,
+        "Content-Type": "application/json",
+        "X-Dev-Request": "1",
+      },
+      body: JSON.stringify({
+        requestId: crypto.randomUUID(),
+        action,
+        ...fields,
+      }),
+    });
+    assert.ok(response.ok, `Fixture command ${action} succeeds`);
+    return response.json();
+  };
+  const colleague = await command("employee.hire", {
+    roleId: employee.roleId,
+    departmentId: employee.departmentId,
+    name: "Fictional queue colleague with a deliberately long display name",
+    responsibility: "Record attendance",
+  });
+  const all = await fetch(url + "/api/company").then((response) =>
+    response.json(),
+  );
+  const colleagueThread = all.data.threads.find(
+    (entry) => entry.employeeId === colleague.id,
+  );
+  const enqueue = (person, inbox, text) =>
+    command("task.create", {
+      employeeId: person.id,
+      threadId: inbox.id,
+      skill: "chat",
+      body: text,
+    });
+  const first = await enqueue(
+    employee,
+    historyThread,
+    "First fictional queue review\nThe second line belongs to the full request.",
+  );
+  const middle = await enqueue(
+    colleague,
+    colleagueThread,
+    "Colleague’s fictional queue review",
+  );
+  const second = await enqueue(
+    employee,
+    historyThread,
+    "Second fictional queue review",
+  );
+  const structured = await enqueue(
+    employee,
+    historyThread,
+    '{"example":"Fictional structured request"}',
+  );
+  const queuedIds = [first.id, middle.id, second.id];
+  const queueOrder = () =>
+    evaluate(
+      `[...document.querySelectorAll('#co-queue-next [data-work-id]')].map(e=>e.dataset.workId).filter(id=>${JSON.stringify(queuedIds)}.includes(id))`,
+    );
+  const choose = (name) =>
+    evaluate(
+      `[...document.querySelectorAll('.co-team-person-row .co-person')].find(button=>button.querySelector('b').textContent===${JSON.stringify(name)}).click()`,
+    );
+  await choose(employee.name);
+  await evaluate(
+    "[...document.querySelectorAll('.co-employee-menu button')].find(button=>button.textContent.includes('Conversation')).click()",
+  );
+  await until(
+    async () => (await queueOrder()).length === 2,
+    "selected employee sees only their queued tasks",
+  );
+  assert.deepEqual(await queueOrder(), [first.id, second.id]);
+  const queueTitle = (id) =>
+    evaluate(
+      `document.querySelector('[data-work-id="${id}"] .fe-up-next-title > span')?.textContent`,
+    );
+  assert.equal(await queueTitle(first.id), "First fictional queue review");
+  assert.equal(await queueTitle(second.id), "Second fictional queue review");
+  await until(
+    () => queueTitle(structured.id),
+    "structured work appears in the queue",
+  );
+  assert.equal(
+    await queueTitle(structured.id),
+    "Conversation",
+    "Structured input stays out of the queue title",
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.co-navigation [aria-label=\"Company wiki\"] .fe-rail-caption').textContent",
+    ),
+    "Wiki",
+  );
+  const queuedRecords = async () => {
+    const snapshot = await fetch(url + "/api/company").then((response) =>
+      response.json(),
+    );
+    const items = snapshot.data.tasks.filter((item) =>
+      queuedIds.includes(item.id),
+    );
+    assert.equal(items.length, queuedIds.length);
+    return items.sort((a, b) => a.id.localeCompare(b.id));
+  };
+  const beforeReorder = await queuedRecords();
+  await evaluate("document.querySelector('.co-queue-reorder').click()");
+  await evaluate(
+    `document.querySelector('[data-work-id="${second.id}"] .co-queue-moves button').click()`,
+  );
+  assert.deepEqual(await queueOrder(), [second.id, first.id]);
+  await evaluate(
+    "[...document.querySelectorAll('.co-cockpit-scope button')].find(button=>button.textContent==='Everyone').click()",
+  );
+  assert.deepEqual(
+    await queueOrder(),
+    [second.id, middle.id, first.id],
+    "An employee move preserves the colleague’s slot",
+  );
+  await until(
+    () =>
+      evaluate(
+        "!!document.querySelector('.co-conversation-composer .fe-composer textarea')",
+      ),
+    "employee composer loaded",
+  );
+  const manualCard = `.co-conversation .co-job-card[data-task-id="${first.id}"]`;
+  const manualEditor = `${manualCard} .co-artifact-editor textarea`;
+  await until(
+    () =>
+      evaluate(
+        `!!document.querySelector(${JSON.stringify(manualCard + " .co-manual-draft-toggle")})`,
+      ),
+    "optional manual draft is collapsed in chat",
+  );
+  assert.equal(
+    await evaluate(`!!document.querySelector(${JSON.stringify(manualEditor)})`),
+    false,
+  );
+  await evaluate(
+    `document.querySelector(${JSON.stringify(manualCard + " .co-manual-draft-toggle")}).click()`,
+  );
+  await until(
+    () =>
+      evaluate(
+        `document.activeElement.matches(${JSON.stringify(manualEditor)})`,
+      ),
+    "opening the manual draft focuses the editor",
+  );
+  await evaluate(
+    `(()=>{const box=document.querySelector(${JSON.stringify(manualEditor)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'An unsent fictional manual draft');box.dispatchEvent(new Event('input',{bubbles:true}));})()`,
+  );
+  await evaluate(
+    `(()=>{const box=document.querySelector('.co-conversation-composer .fe-composer textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'An unsent fictional reply');box.dispatchEvent(new Event('input',{bubbles:true}));})()`,
+  );
+  await evaluate(
+    `document.querySelector('[data-work-id="${second.id}"] .fe-up-next-title').click()`,
+  );
+  await until(
+    () =>
+      evaluate(
+        `new URLSearchParams(location.search).get('work')===${JSON.stringify(second.id)}`,
+      ),
+    "queue opens the exact task",
+  );
+  await choose(colleague.name);
+  await until(
+    () =>
+      evaluate(
+        `new URLSearchParams(location.search).get('employee')===${JSON.stringify(colleague.id)}`,
+      ),
+    "switches employee",
+  );
+  assert.equal(
+    await evaluate(
+      "(()=>{const button=document.querySelector('.co-queue-scope-everyone');return button.scrollWidth<=button.clientWidth;})()",
+    ),
+    true,
+    "A long employee name leaves Everyone readable",
+  );
+  await choose(employee.name);
+  await until(
+    () =>
+      evaluate(
+        `new URLSearchParams(location.search).get('work')===${JSON.stringify(second.id)}`,
+      ),
+    "switching back restores the open task",
+  );
+  await evaluate(
+    "document.querySelector('.co-work-window [aria-label=\"Close work\"]').click()",
+  );
+  const hasDraft = () =>
+    evaluate(
+      "document.querySelector('.co-conversation-composer .fe-composer textarea')?.value==='An unsent fictional reply'",
+    );
+  await until(hasDraft, "employee chat keeps unsent text");
+  await send("Page.reload");
+  await until(hasDraft, "unsent text survives refresh in the same tab");
+  await until(
+    () =>
+      evaluate(
+        `document.querySelector(${JSON.stringify(manualEditor)})?.value==='An unsent fictional manual draft'`,
+      ),
+    "the manual editor reopens with its draft after refresh",
+  );
+  await until(
+    async () => (await queueOrder()).length === 2,
+    "queue reloads for selected employee",
+  );
+  assert.deepEqual(
+    await queueOrder(),
+    [second.id, first.id],
+    "Priority survives refresh",
+  );
+  await evaluate(
+    "[...document.querySelectorAll('.co-employee-menu button')].find(button=>button.textContent.includes('My work')).click()",
+  );
+  await evaluate(
+    "[...document.querySelectorAll('.co-work-filters button')].find(button=>button.textContent==='Up next').click()",
+  );
+  await until(
+    () =>
+      evaluate("new URLSearchParams(location.search).get('filter')==='next'"),
+    "board filter is addressable",
+  );
+  assert.deepEqual(
+    await evaluate(
+      "[...document.querySelectorAll('.co-work-item q')].map(item=>item.textContent).filter(title=>title.includes('fictional queue review'))",
+    ),
+    ["Second fictional queue review", "First fictional queue review"],
+    "The filtered work board uses the queue order",
+  );
+  assert.deepEqual(
+    await queuedRecords(),
+    beforeReorder,
+    "Reordering never modifies a server work record",
+  );
+
   assert.equal(errors.length, 0, "No uncaught UI exceptions");
   console.log(
-    "PASS real Chrome Muse layout: home overview, real keyboard shortcuts, modal focus and background isolation, Escape/backdrop focus restoration, responsive docking, exact cockpit work navigation, theme switch, loaded chat and work board, drawer Escape, company section history and reload, assistant setup navigation, CEO shortcuts with draft preservation. The doorway now has a doorman.",
+    "PASS real Chrome Muse layout: home overview, real keyboard shortcuts, modal focus and background isolation, Escape/backdrop focus restoration, responsive docking, exact cockpit work navigation, theme switch, loaded chat and work board, drawer Escape, company section history and reload, employee switching, private draft recovery, and persisted queue order. The doorway now has a doorman.",
   );
   await send("Browser.close").catch(() => {});
 } catch (e) {
