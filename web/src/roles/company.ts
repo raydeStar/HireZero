@@ -23,6 +23,8 @@ export type HomeCardProps = {
   openOverview?: () => void;
   // In the desk: answer a question the employee asked, in the conversation's message box.
   onAnswer?: (question: string) => void;
+  // In the desk: start a correction to one part of a proposal in the message box, aimed at that proposal's task.
+  onRevise?: (taskId: string, lead: string) => void;
   // In the desk: the conversation on screen, so a card can tell what that thread already shows.
   threadId?: string;
   employeeId?: string;

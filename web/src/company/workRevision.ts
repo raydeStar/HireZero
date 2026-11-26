@@ -21,9 +21,23 @@ export function pendingDraft(task: Work, artifacts: Artifact[]) {
 // call"), not a question or a new request. Only phrasing decides this; no model call is made.
 const revisionLead =
   /^(?:(?:please|ok(?:ay)?|actually|now|and|also|then|can you|could you|would you|let'?s)[,\s]+)*(?:make|change|call|rename|shorten|lengthen|tighten|use|replace|swap|drop|remove|cut|add|turn|switch|rewrite|reword|tweak|target|focus|aim|say|mention|keep|move|limit|reduce|increase|instead)\b/i;
+// Preferences phrased about the draft: "I'd rather it went to existing customers", "It should be shorter", "Less
+// formal, please", "Not a demo, an intro call".
+const revisionPreference =
+  /\binstead of\b|^(?:i'?d|i would) (?:rather|prefer)\b|^(?:i (?:want|need)|let'?s have) (?:it|this|that|the (?:draft|email|post|job|proposal))\b|^(?:it|this|that|the (?:draft|email|post|job|proposal|subject|title|opening)) (?:should|needs to|has to|must)\b|^(?:not|no) (?:a|an|the)\b[^?]*,|^(?:shorter|longer|warmer|friendlier|simpler|less|more)\b/i;
+// "For job 2, “Write one welcome email”: make it…" names a job in a morning round before the change itself.
+export function revisionWords(text: string) {
+  return text
+    .trim()
+    .replace(/^for job \d+(?:,\s*“[^”]*”)?\s*:\s*/i, "")
+    .trim();
+}
 export function looksLikeRevision(text: string) {
-  const line = text.trim();
-  return line.length > 0 && line.length <= 4000 && (revisionLead.test(line) || /\binstead of\b/i.test(line));
+  const line = revisionWords(text);
+  if (!line || line.length > 4000) return false;
+  // A question is a question ("Should it be shorter?"), unless it asks for a change ("Can you shorten it?").
+  if (line.endsWith("?")) return revisionLead.test(line);
+  return revisionLead.test(line) || revisionPreference.test(line);
 }
 
 export type RevisionCandidate = { task: Work; artifact: Artifact };

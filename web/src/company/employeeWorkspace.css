@@ -301,6 +301,8 @@
   margin-bottom: 14px;
 }
 .co-workspace .co-work-window .co-task-identity {
+  color: var(--fe-fg-3);
+  font-size: var(--fe-t-xs);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -448,4 +450,17 @@
   min-width: 0;
   max-width: 100%;
   text-overflow: ellipsis;
+}
+/* The task chat's box stays short so the conversation above it keeps the room. */
+.co-task-composer .co-revision-feedback {
+  margin: 0;
+}
+.co-task-composer textarea {
+  min-height: 3.5em;
+}
+.co-task-composer .co-muted {
+  font-size: var(--fe-t-xs);
+}
+.co-task-composer .co-actions {
+  margin: 6px 0 0;
 }

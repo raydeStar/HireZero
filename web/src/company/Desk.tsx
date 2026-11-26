@@ -117,6 +117,21 @@ export function Desk({
       updateDraft(employee.id + ":" + thread, (previous) => ({
         ...(previous ?? { body: "", skill: "chat", brief: {}, evidence: [], recipient: "", delivery: "send" }),
         body: `About your question ("${question}"): `,
+        reviseTaskId: undefined,
+      }));
+      requestAnimationFrame(() => {
+        const box = root.current?.querySelector<HTMLTextAreaElement>(".fe-composer textarea");
+        box?.focus();
+        box?.setSelectionRange(box.value.length, box.value.length);
+      });
+    },
+    // "Change this" on one job of a round: the message box names the job and sends the correction to that round.
+    onRevise: (taskId: string, lead: string) => {
+      updateDraft(employee.id + ":" + thread, (previous) => ({
+        ...(previous ?? { body: "", skill: "chat", brief: {}, evidence: [], recipient: "", delivery: "send" }),
+        body: lead,
+        asMessage: undefined,
+        reviseTaskId: taskId,
       }));
       requestAnimationFrame(() => {
         const box = root.current?.querySelector<HTMLTextAreaElement>(".fe-composer textarea");

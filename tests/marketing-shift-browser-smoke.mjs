@@ -1104,16 +1104,18 @@ try {
       .sourceTaskId,
     originalRoundId,
   );
-  assert.equal(
-    requested.measured.some((item) => item.taskId === revisionId),
-    false,
-    "A correction does not authorize work",
+  // The revision's run is prepared for review, never authorized (docs/adr/0189-revise-from-chat.md).
+  assert.deepEqual(
+    requested.measured
+      .filter((item) => item.taskId === revisionId)
+      .map((item) => item.job.state),
+    ["proposed"],
+    "A correction prepares the run but does not authorize it",
   );
   assert.equal(
     requested.artifacts.find((item) => item.id === originalArtifact.id).body,
     originalArtifact.body,
   );
-  await click("Prepare job for review");
   await click("Review task and context");
   await until(
     () =>
@@ -1172,9 +1174,8 @@ try {
     ).state,
     "completed",
   );
-  // A correction typed in the employee chat (docs/adr/0189-revise-from-chat.md): with several drafts waiting, the
-  // owner chooses one. Every remaining draft here used knowledge the owner has since changed, so the server refuses
-  // the revision; nothing changes and the owner's words stay in the message box.
+  // A correction typed in the employee chat (docs/adr/0189-revise-from-chat.md). Every draft still waiting here used
+  // knowledge the owner has since changed; a revision would be refused, so chat does not offer one.
   await send("Page.navigate", { url: url + "/" });
   await click("Back to chat");
   await until(
@@ -1182,50 +1183,26 @@ try {
       evaluate("!!document.querySelector('.co-desk .fe-composer textarea')"),
     "the desk composer",
   );
-  const correction =
-    "Make it ten existing customers and call it an intro call.";
-  await fill(".co-desk .fe-composer textarea", correction);
-  await until(
-    () =>
-      evaluate(
-        "document.querySelectorAll('.co-revision-choices button').length >= 2",
-      ),
-    "a choice between the waiting proposals",
+  const stale = (await dashboard()).data;
+  const waiting = stale.artifacts.filter(
+    (a) =>
+      a.state === "needs_review" &&
+      stale.tasks.find((t) => t.id === a.taskId)?.state === "awaiting_review",
   );
+  assert.ok(waiting.length >= 2, "Older drafts are still waiting");
+  assert.ok(
+    waiting.every((a) => stale.staleDraftIds.includes(a.id)),
+    "Each waiting draft is listed as stale",
+  );
+  await fill(
+    ".co-desk .fe-composer textarea",
+    "Make it ten existing customers and call it an intro call.",
+  );
+  await idle();
   assert.equal(
-    await evaluate("document.querySelector('.co-desk .fe-send').disabled"),
-    true,
-    "Send waits for the owner's choice",
-  );
-  const beforeChoice = (await dashboard()).data;
-  await evaluate(
-    "[...document.querySelectorAll('.co-revision-choices button')].filter(b=>b.innerText.startsWith('Morning round')).at(-1).click()",
-  );
-  await text("Knowledge used by this artifact was revoked.");
-  const afterRefusal = (await dashboard()).data;
-  assert.equal(
-    afterRefusal.tasks.some((t) => t.revision?.feedback === correction),
+    await evaluate("!!document.querySelector('.co-revision-target')"),
     false,
-    "A refused correction creates nothing",
-  );
-  assert.deepEqual(
-    afterRefusal.artifacts.map((a) => a.digest + a.state),
-    beforeChoice.artifacts.map((a) => a.digest + a.state),
-  );
-  assert.equal(
-    await evaluate(
-      "document.querySelector('.co-desk .fe-composer textarea').value",
-    ),
-    correction,
-    "The owner's words are kept",
-  );
-  await click("Send as a message instead");
-  await until(
-    () =>
-      evaluate(
-        "!document.querySelector('.co-revision-choices') && !document.querySelector('.co-desk .fe-send').disabled",
-      ),
-    "an ordinary message again",
+    "Stale drafts are not offered for revision",
   );
   await fill(".co-desk .fe-composer textarea", "");
   assert.deepEqual(errors, []);
@@ -1248,7 +1225,7 @@ try {
         correctionTargetsSelectedProposal: true,
         chatCorrectionChoosesBetweenProposals: true,
         revisionShowsWhatChanged: true,
-        refusedChatCorrectionChangesNothing: true,
+        staleDraftsNotOfferedForRevision: true,
         taskCorrectionChangesProposalAndDeliverable: true,
         approvedRevisionReopensWithEvidence: true,
         vetoKeepsDraftReadableAndBlocksUnstartedJob: true,

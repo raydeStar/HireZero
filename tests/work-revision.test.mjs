@@ -26,12 +26,19 @@ for (const text of [
   "Please shorten the opening.",
   "Can you change the subject line?",
   "Use a warmer tone instead of the formal one",
+  "I'd rather it went to existing customers.",
+  "It should be shorter.",
+  "Less formal, please.",
+  "Not a demo, an intro call.",
+  "For job 2, “Write one welcome email”: make it an intro call.",
 ])
   assert.equal(looksLikeRevision(text), true, text);
 for (const text of [
   "How did last week go?",
   "Thanks!",
   "What should we post on Friday?",
+  "Should it be shorter?",
+  "It went well yesterday.",
   "",
 ])
   assert.equal(looksLikeRevision(text), false, text);

@@ -408,6 +408,17 @@ public sealed partial class CompanyStore
 
     private void Put(StoreConnection db, CompanyPlan p) => Save(db, p, p.Id, state: p.State, version: p.Version);
 
+    private string[] StaleDraftIds(StoreConnection db) =>
+        All<CompanyArtifact>(db)
+            .Where(a => a.State is "needs_review" or "changes_requested" && a.ContextId is not null)
+            .Where(a =>
+                Find<CompanyTask>(db, a.TaskId) is not { } task
+                || Find<CompanyContext>(db, a.ContextId!) is not { } context
+                || !KnowledgeCurrent(db, context, task)
+            )
+            .Select(a => a.Id)
+            .ToArray();
+
     public object Dashboard()
     {
         RefreshModelReviews();
@@ -474,6 +485,9 @@ public sealed partial class CompanyStore
                         CompanyId
                     ),
                     artifacts = All<CompanyArtifact>(db),
+                    // Drafts awaiting review whose knowledge has since changed: a revision would be refused
+                    // (docs/adr/0189-revise-from-chat.md), so chat does not offer them.
+                    staleDraftIds = StaleDraftIds(db),
                     plans = All<CompanyPlan>(db),
                     meetings = All<CompanyMeeting>(db),
                     handoffs = All<CompanyHandoff>(db),

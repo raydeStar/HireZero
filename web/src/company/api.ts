@@ -354,6 +354,7 @@ export type Snapshot = {
     tasks: Work[];
     sandboxTaskIds?: string[];
     browserTaskIds?: string[];
+    staleDraftIds?: string[];
     browserRunningTaskIds?: string[];
     artifacts: Artifact[];
     roles: Role[];

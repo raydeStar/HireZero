@@ -191,10 +191,6 @@ export function WorkWindow({
         <div>
           <strong>{workTitle(snapshot, task)}</strong>
           <WorkContext snapshot={snapshot} taskId={task.id} />
-          <small className="co-task-identity">
-            {task.id} · Work version {task.version}
-            {artifact && ` · Draft version ${artifact.version}`}
-          </small>
           <small>
             {(employee?.name ?? "Former employee") +
               " · " +
@@ -228,6 +224,11 @@ export function WorkWindow({
       <div className="co-work-window-body">
         {panel === "history" && (
           <>
+            {/* Record identifiers live here, not in the header the owner reads first. */}
+            <p className="co-task-identity">
+              Task {task.id} · work version {task.version}
+              {artifact && ` · draft version ${artifact.version}`}
+            </p>
             {events && <WorkTrail snapshot={snapshot} task={task} events={events} expanded />}
             {task.revision && (
               <p className="co-muted">
@@ -330,6 +331,7 @@ export function WorkWindow({
         canRequestRevision(task, role) && (
           <div className="co-task-composer">
             <ArtifactRevision
+              capabilities={snapshot.capabilities}
               key={`${artifact.id}:${artifact.version}`}
               artifact={artifact}
               busy={busy}

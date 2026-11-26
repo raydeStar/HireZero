@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { company, memberStorage } from "../lib/api";
-import type { Artifact, Work } from "./api";
+import type { Artifact, Snapshot, Work } from "./api";
+import { defaultAllowance } from "./allowance";
 import "./artifact-revision.css";
 import { lineDiff } from "./workRevision";
 
@@ -13,6 +14,7 @@ export function ArtifactRevision({
   suggestedFeedback,
   label,
   inline = false,
+  capabilities,
 }: {
   artifact: Artifact;
   canRevise: boolean;
@@ -22,6 +24,8 @@ export function ArtifactRevision({
   suggestedFeedback?: string;
   label?: string;
   inline?: boolean;
+  // When given, a saved revision request also prepares its run for review, so the owner only reviews and authorizes.
+  capabilities?: Snapshot["capabilities"];
 }) {
   const key = `hirezero-artifact-feedback-v1:${company() || "local-company"}:${artifact.id}:${artifact.version}`;
   const [open, setOpen] = useState(false);
@@ -69,6 +73,7 @@ export function ArtifactRevision({
           /* Retaining a local draft is harmless. */
         }
         setOpen(false);
+        if (canRevise && capabilities) await prepareRevisionRun(run, result, capabilities);
         if (canRevise) onCreated?.(result);
       }
     } finally {
@@ -90,7 +95,7 @@ export function ArtifactRevision({
           className={inline ? "co-task-feedback-input" : undefined}
           required
           maxLength={4000}
-          rows={4}
+          rows={inline ? 2 : 4}
           value={feedback}
           onChange={(event) => change(event.target.value)}
           placeholder="Tell them what to change, for example: make it ten existing customers and call it an intro call."
@@ -103,7 +108,9 @@ export function ArtifactRevision({
       )}
       <p className="co-muted">
         {canRevise
-          ? "We save your notes and set up a new version. You confirm it before it runs, and this draft stays in your history."
+          ? inline
+            ? "This draft is kept. The new version runs only after you authorize it."
+            : "We save your notes and set up a new version. You confirm it before it runs, and this draft stays in your history."
           : "Saves your feedback with this result for review."}
       </p>
       <div className="co-actions">
@@ -122,6 +129,26 @@ export function ArtifactRevision({
       {feedback.trim() ? "Continue requested changes" : (label ?? "Ask for changes")}
     </button>
   );
+}
+
+// Prepares (never authorizes) the run of a new revision with the default limit and the source's model, as the
+// Prepare button would. Nothing is sent or spent until the owner authorizes it. A failure leaves the button in place.
+export async function prepareRevisionRun(
+  run: (action: string, fields: Record<string, unknown>) => Promise<unknown>,
+  revision: Work,
+  capabilities: Snapshot["capabilities"],
+) {
+  if (!capabilities.measuredOneJob) return;
+  const route = revision.requestedModelRoute ?? "";
+  const cents =
+    (capabilities.modelChoices?.find((option) => option.route === route)?.allowanceUnit ??
+      capabilities.allowanceUnit) === "usd-cents";
+  await run("measured.prepare", {
+    id: revision.id,
+    expectedVersion: revision.version,
+    creditAllowance: Number(defaultAllowance(cents)),
+    modelRoute: route,
+  });
 }
 
 // What a revision changed, line by line, with unchanged runs folded so the edits stand out.

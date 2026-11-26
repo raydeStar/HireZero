@@ -305,6 +305,7 @@ function ShiftCard({
   changed,
   placement = "home",
   onAnswer,
+  onRevise,
   threadId,
 }: HomeCardProps & {
   employee: Employee;
@@ -428,6 +429,7 @@ function ShiftCard({
             changed={changed}
             voice
             onAnswer={onAnswer}
+            onRevise={onRevise}
           />
         </Fold>
       );
@@ -757,6 +759,7 @@ function Report({
   changed,
   voice = false,
   onAnswer,
+  onRevise,
 }: {
   snapshot: Snapshot;
   employee: Employee;
@@ -770,6 +773,7 @@ function Report({
   // In the desk: the round reads as the employee talking ("Here's what I'd do today").
   voice?: boolean;
   onAnswer?: (question: string) => void;
+  onRevise?: (taskId: string, lead: string) => void;
 }) {
   const d = snapshot.data;
   const report = parseMorningReport(body);
@@ -1085,6 +1089,9 @@ function Report({
                   >
                     Don’t suggest this again
                   </button>
+                )}
+                {canManage && onRevise && source?.state === "needs_review" && !veto && (
+                  <button onClick={() => onRevise(round.id, `For job ${i + 1}, “${job.title}”: `)}>Change this</button>
                 )}
                 {canManage && source && (
                   <ProposalCorrection

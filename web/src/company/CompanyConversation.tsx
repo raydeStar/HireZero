@@ -26,12 +26,13 @@ import { defaultAllowance, spendText, SpendLimit } from "./allowance";
 import { customerView } from "./audience";
 import { Fold, isLong } from "./Fold";
 import { Personality } from "./Personality";
-import { ArtifactRevision } from "./ArtifactRevision";
+import { prepareRevisionRun } from "./ArtifactRevision";
 import { workTitle } from "./Cockpit";
 import { workContext } from "./WorkContext";
 import {
   canRequestRevision,
   looksLikeRevision,
+  revisionWords,
   pendingDraft,
   revisionTarget,
   type RevisionCandidate,
@@ -49,6 +50,8 @@ export type ConversationDraft = {
   attachments?: ConversationAttachment[];
   // The owner chose to send words that read like a revision as an ordinary message.
   asMessage?: boolean;
+  // A correction started from a proposal ("Change this" on a round's job) goes to that proposal's task.
+  reviseTaskId?: string;
 };
 const emptyDraft = (): ConversationDraft => ({
   body: "",
@@ -226,13 +229,21 @@ export function CompanyConversation({
       ? d.tasks
           .filter((task) => task.employeeId === employee.id && canRequestRevision(task, role))
           .map((task) => ({ task, artifact: pendingDraft(task, d.artifacts) }))
-          .filter((record): record is RevisionCandidate => record.artifact?.state === "needs_review")
+          .filter(
+            (record): record is RevisionCandidate =>
+              record.artifact?.state === "needs_review" && !d.staleDraftIds?.includes(record.artifact.id),
+          )
       : [];
   // "Make it ten existing customers": a correction goes to the proposal it is about (docs/adr/0189).
+  const aimed = taskDrafts.find(({ task }) => task.id === draft.reviseTaskId);
   const revision =
-    !draft.asMessage && !structured && !attached.length && looksLikeRevision(draft.body)
-      ? revisionTarget(taskDrafts, openWork)
-      : undefined;
+    draft.asMessage || structured || attached.length
+      ? undefined
+      : aimed && revisionWords(draft.body)
+        ? { clear: aimed }
+        : looksLikeRevision(draft.body)
+          ? revisionTarget(taskDrafts, openWork)
+          : undefined;
   const messages =
     shown?.messages.filter((m) => m.author === "owner" || !artifacts.some((a) => a.body === m.body)) ?? [];
   // Work sits after the latest shown message at its watermark, so a revision whose watermark is a hidden result
@@ -335,14 +346,15 @@ export function CompanyConversation({
         body: sent.body.trim(),
       })) as Work | undefined;
       if (!result?.id) return;
+      await prepareRevisionRun(run, result, snapshot.capabilities);
       updateDraft(scope, (current) =>
         JSON.stringify(current ?? sent) === JSON.stringify(sent)
-          ? { ...sent, body: "", asMessage: undefined }
+          ? { ...sent, body: "", asMessage: undefined, reviseTaskId: undefined }
           : (current ?? sent),
       );
       if (mounted.current) {
         setNotice(
-          `Revision of “${workTitle(snapshot, candidate.task)}” saved. The original draft is kept. Start the revision when you’re ready.`,
+          `Revision of “${workTitle(snapshot, candidate.task)}” saved and ready for your go-ahead. The original draft is kept.`,
         );
         onShowWork?.(result);
       }
@@ -353,6 +365,7 @@ export function CompanyConversation({
   async function send() {
     if (sending.current || reading.current || busy || (!company && (!privateReady || employee?.state !== "active")))
       return;
+    if (aimed && !draft.asMessage && !revisionWords(draft.body)) return;
     if (revision && "clear" in revision) return revise(revision.clear);
     if (revision) {
       setLocalError("Choose the proposal to revise, or send this as a message.");
@@ -419,7 +432,7 @@ export function CompanyConversation({
       if (sendNow) started = await authorizePrepared(result as { task?: Work });
       updateDraft(scope, (current) =>
         JSON.stringify(current ?? sent) === JSON.stringify(sent)
-          ? { ...sent, body: "", brief: {}, attachments: [], asMessage: undefined }
+          ? { ...sent, body: "", brief: {}, attachments: [], asMessage: undefined, reviseTaskId: undefined }
           : (current ?? sent),
       );
       if (mounted.current) {
@@ -750,7 +763,11 @@ export function CompanyConversation({
                   <> ({workContext(snapshot, revision.clear.task.id)})</>
                 )}
                 , draft {revision.clear.artifact.version}. The original stays in your history.{" "}
-                <button className="co-link" type="button" onClick={() => update({ asMessage: true })}>
+                <button
+                  className="co-link"
+                  type="button"
+                  onClick={() => update({ asMessage: true, reviseTaskId: undefined })}
+                >
                   Send as a message instead
                 </button>
               </p>
@@ -769,7 +786,11 @@ export function CompanyConversation({
                   </button>
                 ))}
               </div>
-              <button className="co-link" type="button" onClick={() => update({ asMessage: true })}>
+              <button
+                className="co-link"
+                type="button"
+                onClick={() => update({ asMessage: true, reviseTaskId: undefined })}
+              >
                 Send as a message instead
               </button>
             </div>
@@ -1068,7 +1089,8 @@ export function CompanyConversation({
                       readingFile ||
                       (!company && (!privateReady || employee?.state !== "active")) ||
                       (!structured && !draft.body.trim()) ||
-                      (!!revision && "choices" in revision)
+                      (!!revision && "choices" in revision) ||
+                      (!!aimed && !draft.asMessage && !revisionWords(draft.body))
                     }
                   >
                     <ArrowUp size={17} aria-hidden="true" />

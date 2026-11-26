@@ -1399,6 +1399,7 @@ try {
     revisedState.tasks.find((t) => t.id === editorial.id).state,
     "superseded",
   );
+  // Refine draft keeps the owner's choice to write the revision themselves: its run is not prepared (ADR 0190).
   assert.equal(revision.state, "blocked");
   await send("Page.reload");
   await bodyText(reviewFeedback);

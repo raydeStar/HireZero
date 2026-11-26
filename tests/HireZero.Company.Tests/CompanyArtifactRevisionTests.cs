@@ -201,6 +201,29 @@ public sealed partial class CompanyArtifactRevisionTests : IDisposable
     }
 
     [Fact]
+    public void ADraftWhoseKnowledgeWasRevokedIsListedAsStale()
+    {
+        var store = Store();
+        var original = MeasuredQueueChecks.Seed(store);
+        var artifact = Finish(store, original, "Fictional draft based on approved paper-kit facts.");
+        Assert.Empty(MeasuredQueueChecks.Items<string>(store, "staleDraftIds"));
+        var knowledge = MeasuredQueueChecks
+            .Items<CompanyKnowledge>(store, "knowledge")
+            .Single(k => k.Id == original.KnowledgeId);
+        store.Apply(
+            C("knowledge.review") with
+            {
+                Id = knowledge.Id,
+                ExpectedVersion = knowledge.Version,
+                Digest = knowledge.Digest,
+                Decision = "revoke",
+            }
+        );
+        Assert.Equal([artifact.Id], MeasuredQueueChecks.Items<string>(store, "staleDraftIds"));
+        Assert.Throws<WorkspaceException>(() => store.Apply(Revision(artifact)));
+    }
+
+    [Fact]
     public void LaterRevisionsKeepEarlierFeedbackButOnlyTheImmediatelyPreviousDraft()
     {
         var store = Store();

@@ -57,3 +57,25 @@ three-round shift, two weeks of numbers and one morning round.
   prefills facts as suggestions to verify, and this walk did not exercise it.
 - The task-chat composer takes a lot of height (four rows plus an explanation), so the conversation above it gets
   short on a laptop screen.
+
+## Follow-up the same day (ADR 0190)
+
+The owner asked for the awkward points above to be addressed.
+
+- Stale drafts: the snapshot lists `staleDraftIds`, using the same check a revision uses. Chat no longer offers
+  those drafts. An xUnit fact covers the list, and the shift smoke checks that none is offered at its end, where every
+  older draft is stale.
+- Wording: preferences such as "I'd rather…", "It should…", "Not a demo, an intro call" and "Shorter…" now count as
+  corrections. Questions stay questions unless they ask for a change.
+- One job in a round: every job has "Change this". It starts "For job 2, “title”: " in the message box and aims the
+  correction at that round, even when other drafts are waiting. Send stays disabled until you add the change.
+- Fewer clicks: a correction sent from either chat also prepares its run, which sends and spends nothing. The
+  revision opens at the acknowledgment and Authorize. The approval step itself is unchanged. "Refine draft" on the
+  card does not prepare, because a prepared task cannot take a draft the owner writes themselves.
+- Header: the task ID and version numbers moved to History.
+- Task chat: two rows and a one-line note. The box went from 260 to 184 pixels high.
+- Website-inferred facts: `tests/business-drafting-browser-smoke.mjs` covers reading a fictional website, drafting
+  the brief and the owner's review of each fact before approval.
+
+Walked once in the browser on desktop and phone: "Change this" on job 2, Send, the run prepared, one tick and
+Authorize, the line diff, then the compact task chat. The Desk then showed the revised round.

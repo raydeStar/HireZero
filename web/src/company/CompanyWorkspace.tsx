@@ -939,7 +939,21 @@ function CompanyWorkspaceContent({
           updateDraft(`${employee.id}:${thread}`, (prior) => ({
             ...(prior ?? { skill: "chat", brief: {}, evidence: [], recipient: "" }),
             asMessage: true,
+            reviseTaskId: undefined,
             body: `About your question ("${question}"): `,
+          }));
+          requestAnimationFrame(() => {
+            const box = document.querySelector<HTMLTextAreaElement>(".co-conversation .fe-composer textarea");
+            box?.focus();
+            box?.setSelectionRange(box.value.length, box.value.length);
+          });
+        },
+        onRevise: (taskId, lead) => {
+          updateDraft(`${employee.id}:${thread}`, (prior) => ({
+            ...(prior ?? { skill: "chat", brief: {}, evidence: [], recipient: "" }),
+            asMessage: undefined,
+            reviseTaskId: taskId,
+            body: lead,
           }));
           requestAnimationFrame(() => {
             const box = document.querySelector<HTMLTextAreaElement>(".co-conversation .fe-composer textarea");
