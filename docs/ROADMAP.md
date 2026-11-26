@@ -249,7 +249,7 @@ Proposed and on hold for the owner's review. It assumes the hosted product, wher
 | 3 | Watching between rounds: GitHub issues, the website and analytics first, then Outlook and Teams. Event rounds, at most three a day per employee. | [ADR 0192](adr/0192-employees-watch-connected-sources.md) | Proposed |
 | 4 | Marketing: site fixes as plans. "Add SEO by doing X, Y and Z" becomes a plan against the site's repository, run by the same plan runner, either itself or handed to the Developer. | ADR 0194, plus a Marketing step-kind ADR | Planned |
 | 5 | Reach the owner where they are, with the plan card and its approve button: web push first, a messaging app later. Builds on the inbox ([ADR 0059](adr/0059-durable-inbox-and-bounded-notices.md)). | New ADR; [ADR 0191](adr/0191-openclaw-as-a-channel-not-a-backend.md) is one option | Planned |
-| 6 | Gmail and Google Calendar, then more systems through general connectors instead of one integration at a time. | New ADR | Later |
+| 6 | Reach through connectors: plans run in an agent runtime in a per-plan sandbox; Gmail, Google Calendar, Slack and other systems come from a reviewed catalog of MCP connectors behind a HireZero gate that enforces the plan. Exact steps (push, merge, publish, spend) stay HireZero's own. | [ADR 0196](adr/0196-runtime-hands-connector-reach-hirezero-gate.md) | Proposed |
 
 [ADR 0193](adr/0193-standing-permissions.md) (approving a whole category of action in advance) was replaced by step 1
 before it was accepted.

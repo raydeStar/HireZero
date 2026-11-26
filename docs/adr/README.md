@@ -197,3 +197,4 @@ is never rewritten after acceptance; a changed decision gets a new record that s
 | [0193](0193-standing-permissions.md) | Standing permissions for bounded, repeated work | Superseded by 0194 before acceptance |
 | [0194](0194-one-approval-runs-a-sealed-plan.md) | One approval runs a sealed plan | Proposed; one owner yes covers a plan's steps, scope, limits and end state; code-checked bounds before each call; outside the plan stops it |
 | [0195](0195-from-a-github-issue-to-a-pull-request.md) | The Developer goes from a GitHub issue to a pull request | Proposed; watched issues, read-only scoping, plan card, one yes to pull request or merge |
+| [0196](0196-runtime-hands-connector-reach-hirezero-gate.md) | The runtime is the hands, connectors are the reach, HireZero is the gate | Proposed; plan runs in a per-plan sandboxed agent runtime; catalog MCP connectors behind a gate that classifies read, write and never tools; exact steps stay HireZero's |
