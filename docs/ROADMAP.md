@@ -234,6 +234,25 @@ The full product goal remains in progress.
 | 3 | Enterprise readiness | Planned |
 | 4 | Prove "omni": a real second and third employee | Planned |
 
+## Proactive employee track — proposed 2026-11-26
+
+Goal: HireZero feels proactive and still asks permission. The employee notices things in the owner's mail, calendar
+and chats before the owner does, and brings a ready, approvable answer to wherever the owner is. The rule is **read
+freely within the owner's grant, act only with permission**. Everything here is Proposed and on hold for the owner's
+review. It assumes the hosted product, where one host serves many companies and no customer runs a per-user runtime.
+
+| Step | What | Decision | Status |
+| --- | --- | --- | --- |
+| 1 | Watch connected sources between rounds: Outlook inbox and Teams chats first, using connections that already exist. Event rounds, at most three a day per employee. | [ADR 0192](adr/0192-employees-watch-connected-sources.md) | Proposed |
+| 2 | Gmail and Google Calendar as read-only sources. The Google integration covers Analytics, Ads and Drive today. | ADR 0192, plus scopes under [ADR 0062](adr/0062-company-owned-private-connections.md) | Planned |
+| 3 | Reach the owner where they are: web push first, a messaging app later. Builds on the inbox ([ADR 0059](adr/0059-durable-inbox-and-bounded-notices.md)). | New ADR; [ADR 0191](adr/0191-openclaw-as-a-channel-not-a-backend.md) is one option | Planned |
+| 4 | Approve from the notice: a deep link to the exact draft version, approved in the signed-in app. | Existing approval rules | Planned |
+| 5 | Standing permissions for bounded, repeated work. First class: in-thread replies proposing meeting times. Needs a mail integration that can send in a thread in a single attempt. | [ADR 0193](adr/0193-standing-permissions.md) | Proposed; needs the owner to accept the rule change |
+| 6 | More systems (Slack, CRMs and others) through hosted connectors instead of one integration at a time. | New ADR | Later |
+
+Acceptance for each step uses fictional mailboxes, calendars and chats, including hostile messages. The product test
+is in pilots: how often the owner acts on something they did not ask for, and what each customer costs per month.
+
 ## What we keep
 
 The safety model is the product's strongest asset and every phase preserves it:
