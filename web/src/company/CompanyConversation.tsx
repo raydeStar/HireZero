@@ -28,7 +28,14 @@ import { Fold, isLong } from "./Fold";
 import { Personality } from "./Personality";
 import { ArtifactRevision } from "./ArtifactRevision";
 import { workTitle } from "./Cockpit";
-import { canRequestRevision, pendingDraft } from "./workRevision";
+import { workContext } from "./WorkContext";
+import {
+  canRequestRevision,
+  looksLikeRevision,
+  pendingDraft,
+  revisionTarget,
+  type RevisionCandidate,
+} from "./workRevision";
 
 export type ConversationDraft = {
   body: string;
@@ -40,7 +47,8 @@ export type ConversationDraft = {
   allowance?: string;
   modelRoute?: string;
   attachments?: ConversationAttachment[];
-  reviewTaskId?: string;
+  // The owner chose to send words that read like a revision as an ordinary message.
+  asMessage?: boolean;
 };
 const emptyDraft = (): ConversationDraft => ({
   body: "",
@@ -218,9 +226,13 @@ export function CompanyConversation({
       ? d.tasks
           .filter((task) => task.employeeId === employee.id && canRequestRevision(task, role))
           .map((task) => ({ task, artifact: pendingDraft(task, d.artifacts) }))
-          .filter((record) => record.artifact?.state === "needs_review")
+          .filter((record): record is RevisionCandidate => record.artifact?.state === "needs_review")
       : [];
-  const review = taskDrafts.find(({ task }) => task.id === draft.reviewTaskId);
+  // "Make it ten existing customers": a correction goes to the proposal it is about (docs/adr/0189).
+  const revision =
+    !draft.asMessage && !structured && !attached.length && looksLikeRevision(draft.body)
+      ? revisionTarget(taskDrafts, openWork)
+      : undefined;
   const messages =
     shown?.messages.filter((m) => m.author === "owner" || !artifacts.some((a) => a.body === m.body)) ?? [];
   // Work sits after the latest shown message at its watermark, so a revision whose watermark is a hidden result
@@ -308,9 +320,44 @@ export function CompanyConversation({
     card.scrollIntoView({ block: "center" });
     card.focus({ preventScroll: true });
   }, [focusReply, shown, tasks.length]);
+  async function revise(candidate: RevisionCandidate) {
+    if (sending.current || busy || !draft.body.trim()) return;
+    const sent = draft;
+    sending.current = true;
+    setLocalError("");
+    setNotice("");
+    try {
+      const result = (await run("artifact.revise", {
+        id: candidate.artifact.id,
+        expectedVersion: candidate.artifact.version,
+        digest: candidate.artifact.digest,
+        decision: "changes",
+        body: sent.body.trim(),
+      })) as Work | undefined;
+      if (!result?.id) return;
+      updateDraft(scope, (current) =>
+        JSON.stringify(current ?? sent) === JSON.stringify(sent)
+          ? { ...sent, body: "", asMessage: undefined }
+          : (current ?? sent),
+      );
+      if (mounted.current) {
+        setNotice(
+          `Revision of “${workTitle(snapshot, candidate.task)}” saved. The original draft is kept. Start the revision when you’re ready.`,
+        );
+        onShowWork?.(result);
+      }
+    } finally {
+      sending.current = false;
+    }
+  }
   async function send() {
     if (sending.current || reading.current || busy || (!company && (!privateReady || employee?.state !== "active")))
       return;
+    if (revision && "clear" in revision) return revise(revision.clear);
+    if (revision) {
+      setLocalError("Choose the proposal to revise, or send this as a message.");
+      return;
+    }
     const sent = draft,
       sentInput = company ? undefined : skillInput(role, sent.skill),
       body = sentInput ? JSON.stringify(sent.brief) : sent.body;
@@ -372,7 +419,7 @@ export function CompanyConversation({
       if (sendNow) started = await authorizePrepared(result as { task?: Work });
       updateDraft(scope, (current) =>
         JSON.stringify(current ?? sent) === JSON.stringify(sent)
-          ? { ...sent, body: "", brief: {}, attachments: [] }
+          ? { ...sent, body: "", brief: {}, attachments: [], asMessage: undefined }
           : (current ?? sent),
       );
       if (mounted.current) {
@@ -695,43 +742,47 @@ export function CompanyConversation({
               {notice}
             </p>
           )}
-          {taskDrafts.length > 0 && (
-            <div className="co-composer-target">
-              <label>
-                Send to{" "}
-                <select
-                  value={review?.task.id ?? ""}
-                  onChange={(event) => update({ reviewTaskId: event.target.value })}
-                >
-                  <option value="">General conversation</option>
-                  {taskDrafts.map(({ task, artifact }) => (
-                    <option key={task.id} value={task.id}>
-                      {workTitle(snapshot, task)} · {task.id} · draft {artifact?.version}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {review && (
-                <button className="co-link" type="button" onClick={() => onShowWork?.(review.task)}>
-                  Open task
+          {revision && "clear" in revision && (
+            <div className="co-revision-target" role="status" aria-label="Revision target">
+              <p>
+                Send asks for a revision of <b>{workTitle(snapshot, revision.clear.task)}</b>
+                {workContext(snapshot, revision.clear.task.id) && (
+                  <> ({workContext(snapshot, revision.clear.task.id)})</>
+                )}
+                , draft {revision.clear.artifact.version}. The original stays in your history.{" "}
+                <button className="co-link" type="button" onClick={() => update({ asMessage: true })}>
+                  Send as a message instead
                 </button>
-              )}
+              </p>
             </div>
           )}
-          {review?.artifact ? (
-            <ArtifactRevision
-              key={`${review.artifact.id}:${review.artifact.version}`}
-              inline
-              canRevise
-              artifact={review.artifact}
-              busy={busy}
-              run={run}
-              onCreated={(task) => {
-                update({ reviewTaskId: "" });
-                if (mounted.current) onShowWork?.(task);
-              }}
-            />
-          ) : (
+          {revision && "choices" in revision && (
+            <div className="co-revision-target" role="group" aria-label="Choose a proposal to revise">
+              <p>More than one proposal could take this change. Which one should I revise?</p>
+              <div className="co-revision-choices">
+                {revision.choices.map((choice) => (
+                  <button key={choice.task.id} type="button" disabled={busy} onClick={() => void revise(choice)}>
+                    <span>{workTitle(snapshot, choice.task)}</span>
+                    <small>
+                      {workContext(snapshot, choice.task.id) || "Saved request"} · draft {choice.artifact.version}
+                    </small>
+                  </button>
+                ))}
+              </div>
+              <button className="co-link" type="button" onClick={() => update({ asMessage: true })}>
+                Send as a message instead
+              </button>
+            </div>
+          )}
+          {draft.asMessage && taskDrafts.length > 0 && looksLikeRevision(draft.body) && (
+            <p className="co-revision-target">
+              Sending as a message.{" "}
+              <button className="co-link" type="button" onClick={() => update({ asMessage: undefined })}>
+                Revise a proposal instead
+              </button>
+            </p>
+          )}
+          {
             <form
               className="co-composer-form"
               onInvalidCapture={(event) => {
@@ -987,37 +1038,42 @@ export function CompanyConversation({
                     className="fe-send"
                     type="submit"
                     aria-label={
-                      sendNow
-                        ? "Send and authorize one reply"
-                        : reply
-                          ? "Prepare reply for review"
-                          : company
-                            ? "Save company note"
-                            : draft.skill === "chat"
-                              ? "Save message"
-                              : "Assign work"
+                      revision
+                        ? "Ask for a revision"
+                        : sendNow
+                          ? "Send and authorize one reply"
+                          : reply
+                            ? "Prepare reply for review"
+                            : company
+                              ? "Save company note"
+                              : draft.skill === "chat"
+                                ? "Save message"
+                                : "Assign work"
                     }
                     title={
-                      sendNow
-                        ? "Send: authorizes one reply within the spend limit"
-                        : reply
-                          ? "Prepare reply for review without a model call"
-                          : company
-                            ? "Save company note"
-                            : draft.skill === "chat"
-                              ? "Save message only"
-                              : "Assign work"
+                      revision
+                        ? "Send: saves a revision request. Nothing runs until you start it."
+                        : sendNow
+                          ? "Send: authorizes one reply within the spend limit"
+                          : reply
+                            ? "Prepare reply for review without a model call"
+                            : company
+                              ? "Save company note"
+                              : draft.skill === "chat"
+                                ? "Save message only"
+                                : "Assign work"
                     }
                     disabled={
                       busy ||
                       readingFile ||
                       (!company && (!privateReady || employee?.state !== "active")) ||
-                      (!structured && !draft.body.trim())
+                      (!structured && !draft.body.trim()) ||
+                      (!!revision && "choices" in revision)
                     }
                   >
                     <ArrowUp size={17} aria-hidden="true" />
                     <span>
-                      {sendNow
+                      {revision || sendNow
                         ? "Send"
                         : reply
                           ? "Prepare reply"
@@ -1031,7 +1087,7 @@ export function CompanyConversation({
                 </div>
               </div>
             </form>
-          )}
+          }
           {reply && !allowanceValue && (
             <p className="fe-composer-hint">
               Set a spend limit for this reply under +. You review it before anything is sent.

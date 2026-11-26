@@ -10,7 +10,7 @@ import type { Snapshot, Work } from "./api";
 import { MeasuredJob } from "./MeasuredJob";
 import { providerName } from "./ModelChoice";
 import { ArtifactHandoff } from "./ArtifactHandoff";
-import { ArtifactRevision } from "./ArtifactRevision";
+import { ArtifactRevision, RevisionDiff } from "./ArtifactRevision";
 import { ArtifactSources } from "./ArtifactSources";
 import { approvedSay, draftChecks } from "../roles/company";
 import { DraftChecks, draftRepairFeedback } from "./DraftChecks";
@@ -152,6 +152,8 @@ export function ConversationJob({
   const editor = useRef<HTMLTextAreaElement>(null);
   const savedArtifacts = d.artifacts.filter((a) => a.taskId === t.id);
   const artifacts = [...savedArtifacts].reverse();
+  // A revision keeps its source draft; the card shows it and what changed.
+  const original = t.revision ? d.artifacts.find((artifact) => artifact.id === t.revision?.artifactId) : undefined;
   if (t.state === "completed")
     artifacts.sort((a, b) => Number(b.state === "approved") - Number(a.state === "approved"));
   const hasApprovedResult = artifacts.some((a) => a.state === "approved");
@@ -238,13 +240,19 @@ export function ConversationJob({
                 ? "Revised using your feedback. The previous draft remains available for comparison."
                 : "The previous draft is reference material. Review and authorize this revision before it runs."}
             </p>
-            {d.artifacts.find((artifact) => artifact.id === t.revision?.artifactId) && (
+            {original && (
               <details>
-                <summary>Previous unapproved draft</summary>
-                <Report body={d.artifacts.find((artifact) => artifact.id === t.revision?.artifactId)!.body} />
+                <summary>Original draft (kept, not approved)</summary>
+                <Report body={original.body} />
               </details>
             )}
           </details>
+        )}
+        {original && artifacts[0] && (
+          <section aria-label="Revision changes">
+            <b>What changed from the original</b>
+            <RevisionDiff before={original.body} after={artifacts[0].body} />
+          </section>
         )}
         {artifacts.length > 0 && onOpenResult && !focused && (
           <button className="co-primary" onClick={() => onOpenResult(t)}>
@@ -358,8 +366,17 @@ export function ConversationJob({
                   {a.state === "needs_review" ? (
                     <>
                       <p>
-                        <b>Here’s my draft.</b> Copy it, download it or ask me for changes. Approve it when it’s final;
-                        I won’t post or send it anywhere.
+                        {original ? (
+                          <>
+                            <b>Here’s the revised draft.</b> Approving it approves this revised version only; the
+                            original stays in your history, unapproved. I won’t post or send it anywhere.
+                          </>
+                        ) : (
+                          <>
+                            <b>Here’s my draft.</b> Copy it, download it or ask me for changes. Approve it when it’s
+                            final; I won’t post or send it anywhere.
+                          </>
+                        )}
                       </p>
                       <button
                         className="co-primary"
@@ -373,7 +390,7 @@ export function ConversationJob({
                           })
                         }
                       >
-                        Approve draft
+                        {original ? "Approve revised draft" : "Approve draft"}
                       </button>
                     </>
                   ) : (

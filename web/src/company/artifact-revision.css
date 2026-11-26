@@ -12,3 +12,69 @@
   resize: vertical;
   line-height: 1.5;
 }
+.co-revision-diff {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--fe-line);
+  border-radius: var(--fe-r-m);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.co-revision-diff p {
+  margin: 0;
+  padding: 0 0.25rem;
+  white-space: pre-wrap;
+}
+.co-revision-diff .added {
+  background: rgba(46, 160, 67, 0.15);
+}
+.co-revision-diff .removed {
+  background: rgba(248, 81, 73, 0.12);
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+.co-revision-diff .gap {
+  opacity: 0.6;
+}
+.co-revision-target {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+.co-revision-target p {
+  margin: 0;
+}
+.co-revision-choices {
+  display: grid;
+  gap: 0.4rem;
+  max-height: min(30vh, 16rem);
+  overflow-y: auto;
+}
+.co-revision-choices button {
+  display: grid;
+  justify-items: start;
+  justify-content: start;
+  text-align: left;
+  gap: 0.15rem;
+}
+.co-revision-choices small {
+  opacity: 0.75;
+}
+/* On a phone the choices are one swipeable row, so the message box stays in view. */
+@media (max-width: 640px) {
+  .co-revision-choices {
+    grid-auto-flow: column;
+    grid-auto-columns: 78%;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .co-revision-choices small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+}

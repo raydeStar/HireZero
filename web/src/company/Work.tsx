@@ -9,7 +9,7 @@ import { taskState } from "./labels";
 import { ago, useNow } from "./time";
 import { useMemberAccess } from "./MemberAccess";
 import { WorkContext } from "./WorkContext";
-import { ArtifactRevision } from "./ArtifactRevision";
+import { ArtifactRevision, RevisionDiff } from "./ArtifactRevision";
 import { ArtifactSources } from "./ArtifactSources";
 import { DraftMarkdown } from "./DraftMarkdown";
 import { canRequestRevision, pendingDraft } from "./workRevision";
@@ -182,6 +182,9 @@ export function WorkWindow({
   const artifact = pendingDraft(task, snapshot.data.artifacts);
   const entry = snapshot.data.measured?.filter((item) => item.taskId === task.id).at(-1);
   const followUp = snapshot.data.tasks.find((item) => item.revision?.sourceTaskId === task.id);
+  const original = task.revision
+    ? snapshot.data.artifacts.find((item) => item.id === task.revision?.artifactId)
+    : undefined;
   return (
     <section className="fe-window co-work-window" tabIndex={-1} aria-label={"Work: " + workTitle(snapshot, task)}>
       <header className="co-work-window-head">
@@ -250,6 +253,16 @@ export function WorkWindow({
         )}
         {panel === "conversation" && (
           <section className="co-task-conversation" aria-label="Task conversation">
+            {original && (
+              <article>
+                <details>
+                  <summary>
+                    <b>{employee?.name ?? "Employee"} · original draft (kept, not approved)</b>
+                  </summary>
+                  <DraftMarkdown>{original.body}</DraftMarkdown>
+                </details>
+              </article>
+            )}
             {task.revision && (
               <article>
                 <b>Your revision request</b>
@@ -259,8 +272,14 @@ export function WorkWindow({
             {artifact?.body && (
               <article>
                 <b>
-                  {employee?.name ?? "Employee"} · draft {artifact.version}
+                  {employee?.name ?? "Employee"} · {original ? "revised draft" : "draft"} {artifact.version}
                 </b>
+                {original && (
+                  <>
+                    <p className="co-muted">What changed from the original:</p>
+                    <RevisionDiff before={original.body} after={artifact.body} />
+                  </>
+                )}
                 <DraftMarkdown>{artifact.body}</DraftMarkdown>
               </article>
             )}

@@ -213,11 +213,7 @@ function CompanyWorkspaceContent({
   useEffect(() => {
     try {
       const recent = [...drafts].filter(
-        ([, draft]) =>
-          draft.reviewTaskId ||
-          draft.body ||
-          draft.attachments?.length ||
-          Object.values(draft.brief ?? {}).some(Boolean),
+        ([, draft]) => draft.body || draft.attachments?.length || Object.values(draft.brief ?? {}).some(Boolean),
       );
       if (recent.length) memberStorage.setItem(draftKey, JSON.stringify(recent.slice(-30)));
       else memberStorage.removeItem(draftKey);
@@ -942,7 +938,7 @@ function CompanyWorkspaceContent({
         onAnswer: (question) => {
           updateDraft(`${employee.id}:${thread}`, (prior) => ({
             ...(prior ?? { skill: "chat", brief: {}, evidence: [], recipient: "" }),
-            reviewTaskId: "",
+            asMessage: true,
             body: `About your question ("${question}"): `,
           }));
           requestAnimationFrame(() => {

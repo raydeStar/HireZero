@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { company, memberStorage } from "../lib/api";
 import type { Artifact, Work } from "./api";
 import "./artifact-revision.css";
+import { lineDiff } from "./workRevision";
 
 export function ArtifactRevision({
   artifact,
@@ -92,7 +93,7 @@ export function ArtifactRevision({
           rows={4}
           value={feedback}
           onChange={(event) => change(event.target.value)}
-          placeholder="Make the opening shorter, use a warmer tone, and keep the service details unchanged."
+          placeholder="Tell them what to change, for example: make it ten existing customers and call it an intro call."
         />
       </label>
       {suggestedFeedback && !feedback.trim() && (
@@ -120,5 +121,47 @@ export function ArtifactRevision({
     <button ref={trigger} type="button" disabled={busy} onClick={() => setOpen(true)}>
       {feedback.trim() ? "Continue requested changes" : (label ?? "Ask for changes")}
     </button>
+  );
+}
+
+// What a revision changed, line by line, with unchanged runs folded so the edits stand out.
+export function RevisionDiff({ before, after }: { before: string; after: string }) {
+  const lines = lineDiff(before, after);
+  if (!lines.some((line) => line.kind !== "same"))
+    return <p className="co-muted">The revised draft is the same as the original.</p>;
+  const near = (index: number) => lines.slice(Math.max(0, index - 1), index + 2).some((line) => line.kind !== "same");
+  const shown: ReactNode[] = [];
+  let folded = 0;
+  lines.forEach((line, index) => {
+    if (line.kind === "same" && !near(index)) {
+      folded++;
+      return;
+    }
+    if (folded)
+      shown.push(
+        <p key={"gap" + index} className="gap">
+          ⋯ {folded} unchanged line{folded === 1 ? "" : "s"}
+        </p>,
+      );
+    folded = 0;
+    shown.push(
+      <p key={index} className={line.kind}>
+        <span className="co-hidden-label">
+          {line.kind === "added" ? "Added: " : line.kind === "removed" ? "Removed: " : ""}
+        </span>
+        {line.text || " "}
+      </p>,
+    );
+  });
+  if (folded)
+    shown.push(
+      <p key="gap-end" className="gap">
+        ⋯ {folded} unchanged line{folded === 1 ? "" : "s"}
+      </p>,
+    );
+  return (
+    <div className="co-revision-diff" role="group" aria-label="What changed">
+      {shown}
+    </div>
   );
 }

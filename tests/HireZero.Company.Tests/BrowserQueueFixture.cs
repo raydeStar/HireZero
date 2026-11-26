@@ -685,6 +685,21 @@ static class BrowserQueueFixture
                 );
             var result = call.Context.RoleId switch
             {
+                // A correction typed in chat (ADR 0189): the original with only the owner's change applied.
+                "marketing"
+                    when call.Context.Revision is { } introCall
+                        && introCall.Request.Feedback.Contains("ten existing customers", StringComparison.Ordinal) =>
+                    introCall.OriginalDraft.Contains("### 2. Write one welcome email for new kit buyers")
+                        ? introCall
+                            .OriginalDraft.Replace(
+                                "### 2. Write one welcome email for new kit buyers",
+                                "### 2. Invite ten existing customers to an intro call"
+                            )
+                            .Replace(
+                                "Ask: Write one welcome email for new paper-kit buyers, under 120 words.",
+                                "Ask: Write a short invitation asking ten existing customers to a 15-minute intro call."
+                            )
+                        : "Fictional intro call invitation: You were one of our first paper-kit customers. Would you join a 15-minute intro call to tell us what to make next? Draft for internal review.",
                 "developer"
                     when call.Context.Input.Contains("technical starter plan")
                         && call.Instructions.Contains("not browsed") =>

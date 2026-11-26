@@ -1137,8 +1137,9 @@ try {
   await click("Authorize and run one job");
   await text("Recruit two volunteer repair leads");
   await text("Help get our workshop tools ready");
+  await text("What changed from the original");
   await capture("marketing-shift-revised-proposal");
-  await click("Approve draft");
+  await click("Approve revised draft");
   await click("Mark as done");
   await send("Page.reload");
   await until(
@@ -1171,6 +1172,62 @@ try {
     ).state,
     "completed",
   );
+  // A correction typed in the employee chat (docs/adr/0189-revise-from-chat.md): with several drafts waiting, the
+  // owner chooses one. Every remaining draft here used knowledge the owner has since changed, so the server refuses
+  // the revision; nothing changes and the owner's words stay in the message box.
+  await send("Page.navigate", { url: url + "/" });
+  await click("Back to chat");
+  await until(
+    () =>
+      evaluate("!!document.querySelector('.co-desk .fe-composer textarea')"),
+    "the desk composer",
+  );
+  const correction =
+    "Make it ten existing customers and call it an intro call.";
+  await fill(".co-desk .fe-composer textarea", correction);
+  await until(
+    () =>
+      evaluate(
+        "document.querySelectorAll('.co-revision-choices button').length >= 2",
+      ),
+    "a choice between the waiting proposals",
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.co-desk .fe-send').disabled"),
+    true,
+    "Send waits for the owner's choice",
+  );
+  const beforeChoice = (await dashboard()).data;
+  await evaluate(
+    "[...document.querySelectorAll('.co-revision-choices button')].filter(b=>b.innerText.startsWith('Morning round')).at(-1).click()",
+  );
+  await text("Knowledge used by this artifact was revoked.");
+  const afterRefusal = (await dashboard()).data;
+  assert.equal(
+    afterRefusal.tasks.some((t) => t.revision?.feedback === correction),
+    false,
+    "A refused correction creates nothing",
+  );
+  assert.deepEqual(
+    afterRefusal.artifacts.map((a) => a.digest + a.state),
+    beforeChoice.artifacts.map((a) => a.digest + a.state),
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.co-desk .fe-composer textarea').value",
+    ),
+    correction,
+    "The owner's words are kept",
+  );
+  await click("Send as a message instead");
+  await until(
+    () =>
+      evaluate(
+        "!document.querySelector('.co-revision-choices') && !document.querySelector('.co-desk .fe-send').disabled",
+      ),
+    "an ordinary message again",
+  );
+  await fill(".co-desk .fe-composer textarea", "");
   assert.deepEqual(errors, []);
   await fs.writeFile(
     path.join(repo, "test-results/marketing-shift-browser.json"),
@@ -1189,6 +1246,9 @@ try {
         correctionAndVetoSurviveReloadAndNextRound: true,
         failedShiftLookupHasReadOnlyRetry: true,
         correctionTargetsSelectedProposal: true,
+        chatCorrectionChoosesBetweenProposals: true,
+        revisionShowsWhatChanged: true,
+        refusedChatCorrectionChangesNothing: true,
         taskCorrectionChangesProposalAndDeliverable: true,
         approvedRevisionReopensWithEvidence: true,
         vetoKeepsDraftReadableAndBlocksUnstartedJob: true,
