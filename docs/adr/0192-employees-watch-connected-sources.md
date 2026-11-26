@@ -18,8 +18,9 @@ already cover acting. This ADR is about reading only.
 
 The rule is **read freely within the owner's grant, act only with permission**.
 
-- **A watch grant.** The owner grants an employee a watch over one connected source: the Outlook inbox, chosen Teams
-  chats, and later Gmail labels or a Google Calendar. The grant names the scope, a minimum interval (no shorter than
+- **A watch grant.** The owner grants an employee a watch over one connected source: issues in chosen GitHub
+  repositories ([ADR 0195](0195-from-a-github-issue-to-a-pull-request.md)), the company website and its analytics,
+  the Outlook inbox, chosen Teams chats, and later Gmail labels or a Google Calendar. The grant names the scope, a minimum interval (no shorter than
   fifteen minutes), a daily read allowance, how long observations are kept (at most 30 days) and an expiry (at most
   30 days, renewable). Like a shift's authority, it is versioned and fingerprinted. A change needs a new grant.
 - **Reading only.** A watch moves its own cursor and stores what it read. It never sends, replies, marks as read,

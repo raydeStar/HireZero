@@ -194,4 +194,6 @@ is never rewritten after acceptance; a changed decision gets a new record that s
 | [0190](0190-corrections-aimed-and-prepared.md) | Chat corrections are aimed, current and prepared | Accepted; stale drafts not offered, preference wording, "Change this" on a round's job, revision run prepared (never authorized) on request |
 | [0191](0191-openclaw-as-a-channel-not-a-backend.md) | OpenClaw returns as a messaging channel, not a backend | Proposed; shared tools-off gateway carries owner messages, model calls and tool jobs stay where they are |
 | [0192](0192-employees-watch-connected-sources.md) | Employees watch connected sources between rounds | Proposed; owner-granted, read-only watches, untrusted observations, filter before model, at most three event rounds a day |
-| [0193](0193-standing-permissions.md) | Standing permissions for bounded, repeated work | Proposed; an advance approval for one declared action class within code-checked bounds, receipts, one-tap revoke |
+| [0193](0193-standing-permissions.md) | Standing permissions for bounded, repeated work | Superseded by 0194 before acceptance |
+| [0194](0194-one-approval-runs-a-sealed-plan.md) | One approval runs a sealed plan | Proposed; one owner yes covers a plan's steps, scope, limits and end state; code-checked bounds before each call; outside the plan stops it |
+| [0195](0195-from-a-github-issue-to-a-pull-request.md) | The Developer goes from a GitHub issue to a pull request | Proposed; watched issues, read-only scoping, plan card, one yes to pull request or merge |

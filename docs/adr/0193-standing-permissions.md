@@ -1,6 +1,6 @@
 # 0193. Standing permissions for bounded, repeated work
 
-Status: Proposed. Date: 2026-11-26. Depends on [ADR 0192](0192-employees-watch-connected-sources.md). Changes how
+Status: Superseded by [ADR 0194](0194-one-approval-runs-a-sealed-plan.md) before it was accepted. Date: 2026-11-26. Depends on [ADR 0192](0192-employees-watch-connected-sources.md). Changes how
 the rule "anything consequential needs explicit owner approval" is met. It does not remove that rule.
 
 ## Context
