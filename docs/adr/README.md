@@ -192,3 +192,4 @@ is never rewritten after acceptance; a changed decision gets a new record that s
 | [0188](0188-employee-workspace-and-work-queue.md) | Employee workspace and work queue | Accepted; per-employee workspace and menu, reorderable queue as a display preference only, role settings for new work |
 | [0189](0189-revise-from-chat.md) | Revise a proposal from chat | Accepted; correction wording goes to the open or only proposal, a choice when several fit, line diff, approval names the revised draft |
 | [0190](0190-corrections-aimed-and-prepared.md) | Chat corrections are aimed, current and prepared | Accepted; stale drafts not offered, preference wording, "Change this" on a round's job, revision run prepared (never authorized) on request |
+| [0191](0191-openclaw-as-a-channel-not-a-backend.md) | OpenClaw returns as a messaging channel, not a backend | Proposed; shared tools-off gateway carries owner messages, model calls and tool jobs stay where they are |
