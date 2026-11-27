@@ -8,6 +8,7 @@ import { priorityItems, type WorkFilter, type WorkPriority } from "./workPriorit
 import { shortId, taskState } from "./labels";
 import { ago, useNow } from "./time";
 import { EmployeeAvatar } from "./EmployeeAvatar";
+import { TaskStateNote } from "./TaskStateNote";
 import { useMemberAccess } from "./MemberAccess";
 import { WorkContext } from "./WorkContext";
 import { ArtifactRevision, RevisionDiff } from "./ArtifactRevision";
@@ -176,6 +177,7 @@ export function WorkWindow({
   panel = "proposal",
   onPanel,
   onOpenWiki,
+  onConnect,
 }: {
   snapshot: Snapshot;
   task: Work;
@@ -195,6 +197,7 @@ export function WorkWindow({
   panel?: WorkPanel;
   onPanel: (panel: WorkPanel) => void;
   onOpenWiki: () => void;
+  onConnect?: () => void;
 }) {
   const { canWork } = useMemberAccess();
   const employee = snapshot.data.employees.find((e) => e.id === task.employeeId);
@@ -206,6 +209,10 @@ export function WorkWindow({
     ? snapshot.data.artifacts.find((item) => item.id === task.revision?.artifactId)
     : undefined;
   const state = workState(snapshot, task);
+  // A connection this work asked for and does not have yet: Evidence says so instead of staying empty.
+  const missing = snapshot.data.connections?.find(
+    (item) => item.state === "open" && (item.taskId === task.id || (!item.taskId && item.threadId === task.threadId)),
+  );
   const times = snapshot.data.taskTimes?.[task.id];
   const usage = (snapshot.data.measured ?? [])
     .filter((item) => item.taskId === task.id && item.usage)
@@ -257,6 +264,12 @@ export function WorkWindow({
         ))}
       </nav>
       <div className="co-work-window-body">
+        <TaskStateNote
+          snapshot={snapshot}
+          task={task}
+          events={events}
+          onProposal={panel !== "proposal" ? () => onPanel("proposal") : undefined}
+        />
         {panel === "history" && (
           <>
             {/* Record identifiers live here, not in the header the owner reads first. */}
@@ -304,6 +317,20 @@ export function WorkWindow({
         )}
         {panel === "evidence" && (
           <>
+            {missing && (
+              <section className="co-state-note co-state-note-waiting" aria-label="Connection needed">
+                <b>{missing.name} isn’t connected</b>
+                <p>{missing.reason}</p>
+                <p className="co-state-next">
+                  Until it is, this work has no evidence from {missing.name}.{" "}
+                  {onConnect && (
+                    <button className="co-link" onClick={onConnect}>
+                      Connect {missing.name}
+                    </button>
+                  )}
+                </p>
+              </section>
+            )}
             <button className="co-link" onClick={onOpenWiki}>
               Open current company wiki
             </button>

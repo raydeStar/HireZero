@@ -43,6 +43,8 @@ export function Desk({
   events,
   needs,
   needsError,
+  needsLoading,
+  onRetryNeeds,
   busy,
   memberRole,
   drafts,
@@ -64,6 +66,8 @@ export function Desk({
   events: Event[];
   needs: Need[];
   needsError: string;
+  needsLoading?: boolean;
+  onRetryNeeds?: () => void;
   busy: boolean;
   memberRole?: string;
   drafts: Map<string, ConversationDraft>;
@@ -195,7 +199,12 @@ export function Desk({
       </header>
       <MorningBrief
         snapshot={snapshot}
+        events={events}
         needs={attention}
+        needsError={needsError}
+        needsLoading={needsLoading}
+        onRetryNeeds={onRetryNeeds}
+        onNewOutcome={onNewOutcome}
         lead={employee}
         onOpenNeed={onOpenNeed}
         onOpenWork={onOpenWork}

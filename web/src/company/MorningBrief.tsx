@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
-import type { Employee, Snapshot, Work } from "./api";
+import type { Employee, Event, Snapshot, Work } from "./api";
+import { latestStep, taskStateNote } from "./TaskStateNote";
 import { workGroups, workState, workTitle, type Need } from "./Cockpit";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { shortId } from "./labels";
@@ -51,7 +52,12 @@ export function doneSince(snapshot: Snapshot, now: number) {
 // stays below it; the brief folds away and stays folded in this browser.
 export function MorningBrief({
   snapshot,
+  events,
   needs,
+  needsError,
+  needsLoading,
+  onRetryNeeds,
+  onNewOutcome,
   lead,
   onOpenNeed,
   onOpenWork,
@@ -59,7 +65,12 @@ export function MorningBrief({
   onDashboard,
 }: {
   snapshot: Snapshot;
+  events: Event[];
   needs: Need[];
+  needsError?: string;
+  needsLoading?: boolean;
+  onRetryNeeds?: () => void;
+  onNewOutcome?: () => void;
   lead: Employee;
   onOpenNeed: (need: Need) => void;
   onOpenWork: (task: Work) => void;
@@ -72,13 +83,31 @@ export function MorningBrief({
   const hero = needs[0];
   const heroEmployee = d.employees.find((e) => e.id === hero?.employeeId) ?? lead;
   const heroTask = hero?.taskId ? d.tasks.find((t) => t.id === hero.taskId) : undefined;
-  const working = d.tasks.filter((t) =>
-    (workGroups.progress as readonly string[]).includes(workState(snapshot, t)),
-  ).length;
+  const busy = d.tasks.filter((t) => (workGroups.progress as readonly string[]).includes(workState(snapshot, t)));
+  const working = busy.length;
+  // Without a decision waiting, the hero shows what went wrong in the last day, else what is running now.
+  const times = d.taskTimes ?? {};
+  const recent = (t: Work) => now - (Date.parse(times[t.id]?.updated ?? "") || 0) < day;
+  const trouble = hero
+    ? undefined
+    : d.tasks
+        .filter((t) => (t.kind ?? "work") === "work" && ["unknown", "failed"].includes(t.state) && recent(t))
+        .at(-1);
+  const running = hero || trouble ? undefined : busy.at(-1);
+  const focus = trouble ?? running;
+  const focusNote = focus && taskStateNote(snapshot, focus, events);
+  const focusEmployee = focus && d.employees.find((e) => e.id === focus.employeeId);
+  const noGoal = !lead.successMeasure && !d.business?.goal;
   const done = doneSince(snapshot, now);
   const numbers = scorecard(snapshot).slice(0, 4);
   const summary = [
-    needs.length ? count(needs.length, "decision waits for you", "decisions wait for you") : "Nothing waits for you",
+    needsError
+      ? "Decisions could not load"
+      : needsLoading && !needs.length
+        ? "Checking what needs you…"
+        : needs.length
+          ? count(needs.length, "decision waits for you", "decisions wait for you")
+          : "Nothing waits for you",
     working ? count(working, "task in progress", "tasks in progress") : "",
     done.length ? count(done.length, "done since yesterday", "done since yesterday") : "",
   ]
@@ -89,7 +118,17 @@ export function MorningBrief({
       <header className="co-morning-head">
         <div>
           <h2>{greeting(now)}.</h2>
-          <p>{summary}.</p>
+          <p>
+            {summary.endsWith("…") ? summary : summary + "."}
+            {needsError && onRetryNeeds && (
+              <>
+                {" "}
+                <button className="co-link" onClick={onRetryNeeds}>
+                  Try again
+                </button>
+              </>
+            )}
+          </p>
         </div>
         <button
           className="co-ghost"
@@ -103,31 +142,71 @@ export function MorningBrief({
       </header>
       {!folded && (
         <div className="co-morning-body">
-          <article className={"co-hero" + (hero ? "" : " co-hero-quiet")} aria-label="Most important now">
-            <div className="co-hero-who">
-              <EmployeeAvatar name={heroEmployee.name} roleId={heroEmployee.roleId} />
-              <span>
-                {heroEmployee.name}
-                {heroTask && shortId(heroTask) && <span className="co-short-id">{shortId(heroTask)}</span>}
-              </span>
-            </div>
-            <h3>{hero ? hero.title : "Nothing needs your decision right now."}</h3>
-            <p>
-              {hero
-                ? hero.detail
-                : working
-                  ? `Your team is working on ${count(working, "task", "tasks")}. New proposals will appear here.`
-                  : `Ask ${heroEmployee.name} for something, or start a shift.`}
-            </p>
-            <div className="co-actions">
-              {hero && (
+          {hero ? (
+            <article className="co-hero" aria-label="Most important now">
+              <div className="co-hero-who">
+                <EmployeeAvatar name={heroEmployee.name} roleId={heroEmployee.roleId} />
+                <span>
+                  {heroEmployee.name}
+                  {heroTask && shortId(heroTask) && <span className="co-short-id">{shortId(heroTask)}</span>}
+                </span>
+              </div>
+              <h3>{hero.title}</h3>
+              <p>{hero.detail}</p>
+              <div className="co-actions">
                 <button className="co-primary" onClick={() => onOpenNeed(hero)}>
                   Review
                 </button>
-              )}
-              <button onClick={() => onAsk(heroEmployee)}>Ask {heroEmployee.name}</button>
-            </div>
-          </article>
+                <button onClick={() => onAsk(heroEmployee)}>Ask {heroEmployee.name}</button>
+              </div>
+            </article>
+          ) : focus && focusNote ? (
+            <article
+              className={"co-hero co-hero-quiet co-hero-" + focusNote.tone}
+              aria-label={trouble ? "Needs a look" : "Working now"}
+            >
+              <div className="co-hero-who">
+                <EmployeeAvatar name={focusEmployee?.name ?? "Former employee"} roleId={focusEmployee?.roleId} />
+                <span>
+                  {focusEmployee?.name ?? "Former employee"}
+                  {shortId(focus) && <span className="co-short-id">{shortId(focus)}</span>}
+                  <span className={"co-state-chip co-state-" + (trouble ? "stopped" : "progress")}>
+                    {focusNote.title}
+                  </span>
+                </span>
+              </div>
+              <h3>{workTitle(snapshot, focus)}</h3>
+              <p>{running ? (latestStep(snapshot, focus, events)?.text ?? focusNote.detail) : focusNote.detail}</p>
+              {trouble && <p className="co-state-next">{focusNote.next}</p>}
+              <div className="co-actions">
+                <button className="co-primary" onClick={() => onOpenWork(focus)}>
+                  {trouble ? "See what happened" : "Watch"}
+                </button>
+                {focusEmployee && <button onClick={() => onAsk(focusEmployee)}>Ask {focusEmployee.name}</button>}
+              </div>
+            </article>
+          ) : (
+            <article className="co-hero co-hero-quiet" aria-label="Most important now">
+              <div className="co-hero-who">
+                <EmployeeAvatar name={heroEmployee.name} roleId={heroEmployee.roleId} />
+                <span>{heroEmployee.name}</span>
+              </div>
+              <h3>{noGoal ? `Give ${heroEmployee.name} a goal` : "Nothing needs your decision right now."}</h3>
+              <p>
+                {noGoal
+                  ? `Set a goal or add your website, and ${heroEmployee.name} will say what to look at first.`
+                  : `Ask ${heroEmployee.name} for something, or start a shift.`}
+              </p>
+              <div className="co-actions">
+                {noGoal && onNewOutcome && (
+                  <button className="co-primary" onClick={onNewOutcome}>
+                    Set a goal
+                  </button>
+                )}
+                <button onClick={() => onAsk(heroEmployee)}>Ask {heroEmployee.name}</button>
+              </div>
+            </article>
+          )}
           <div className="co-morning-side">
             <section className="co-morning-panel" aria-label="Scorecard">
               <h3>

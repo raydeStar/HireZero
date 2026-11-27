@@ -562,8 +562,26 @@
   .co-morning-body {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The phone keeps room for the conversation: the hero card only, with the scorecard on Dashboard and what was done
+     in the queue's Just done. */
+  /* The desk scrolls as one page: the hero first, then the conversation at full height with its message box. */
+  .co-workspace .co-desk:has(> .co-morning) {
+    overflow-y: auto;
+  }
+  .co-workspace .co-desk:has(> .co-morning) > .co-conversation {
+    flex: 0 0 auto;
+    height: 100%;
+  }
   .co-workspace .co-morning {
-    max-height: 62%;
+    max-height: none;
+    overflow: visible;
+    padding-top: 10px;
+  }
+  .co-workspace .co-morning-side {
+    display: none;
+  }
+  .co-workspace .co-morning-body {
+    margin-top: 8px;
   }
   .co-morning-head h2 {
     font-size: 24px;
@@ -771,4 +789,66 @@
   .co-workspace .fe-topbar > .co-employee-settings {
     display: none;
   }
+}
+
+/* Step 6 (docs/adr/0197): states the happy path does not show. A task says why it is waiting, stopped or uncertain
+   and what to do next; the hero shows trouble from the last day or the work running now when nothing waits. */
+.co-state-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--fe-line);
+  border-left: 3px solid var(--fe-fg-4);
+  border-radius: 10px;
+  background: var(--fe-surface-2);
+  font-size: 0.88rem;
+}
+.co-state-note > b {
+  display: block;
+  color: var(--fe-fg);
+}
+.co-state-note > b small {
+  font-weight: 450;
+  color: var(--fe-fg-3);
+}
+.co-state-note p {
+  margin: 4px 0 0;
+  color: var(--fe-fg-2);
+  overflow-wrap: anywhere;
+}
+.co-state-note .co-state-next,
+.co-hero .co-state-next {
+  color: var(--fe-fg-3);
+}
+.co-state-note-progress {
+  border-left-color: var(--fe-accent);
+}
+.co-state-note-waiting {
+  border-left-color: #d9824a;
+}
+.co-state-note-stopped {
+  border-left-color: #c2455a;
+}
+.co-state-note-uncertain {
+  border-left-color: #d8a034;
+}
+.co-workspace .co-hero.co-hero-stopped,
+.co-workspace .co-hero.co-hero-uncertain {
+  border-left: 4px solid #c2455a;
+}
+.co-workspace .co-hero.co-hero-uncertain {
+  border-left-color: #d8a034;
+}
+.co-workspace .co-hero.co-hero-progress {
+  border-left: 4px solid var(--fe-accent);
+}
+.co-hero .co-hero-who .co-state-chip {
+  margin-inline-start: 8px;
+}
+.co-workspace .co-hero-quiet button.co-primary {
+  border-color: var(--hz-ink);
+  background: var(--hz-ink);
+  color: var(--hz-on-ink);
+}
+.co-workspace .co-hero-quiet button.co-primary:hover {
+  background: var(--hz-ink-hover);
 }

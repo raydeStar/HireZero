@@ -24,7 +24,7 @@ import { splitDraftReview } from "./reportSections";
 import { canRequestRevision } from "./workRevision";
 const BrowserTools = lazy(() => import("./Browser").then((module) => ({ default: module.BrowserTools })));
 const TaskCosts = lazy(() => import("./TaskCosts").then((module) => ({ default: module.TaskCosts })));
-const reasonLabels: Record<string, string> = {
+export const reasonLabels: Record<string, string> = {
   "handoff-awaiting-approval": "Assigned from an approved handoff. Separate execution approval is required.",
   "execution-unavailable": "Reviewed execution needs a granted checkout and your approval of its exact proposal.",
   // Tasks saved before the reason was made role-neutral.

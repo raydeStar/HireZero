@@ -892,6 +892,7 @@ function CompanyWorkspaceContent({
       panel={route.workPanel}
       onPanel={(workPanel) => navigate({ ...routeRef.current, workPanel })}
       onOpenWiki={() => openHub("business")}
+      onConnect={() => openHub("integrations")}
     />
   );
   const cockpit = (
@@ -1357,6 +1358,8 @@ function CompanyWorkspaceContent({
               events={events}
               needs={needs}
               needsError={needsError}
+              needsLoading={needsLoading}
+              onRetryNeeds={retryNeeds}
               busy={busy}
               memberRole={memberRole}
               drafts={drafts}
