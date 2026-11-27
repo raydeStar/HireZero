@@ -697,3 +697,78 @@
     padding-top: 10px;
   }
 }
+
+/* Step 5 (docs/adr/0197): the employee page names who you are talking to, with their settings one click away; the
+   message box can be pointed at one task; dashboards explain each number. */
+.co-workspace .fe-topbar .co-topbar-avatar {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+}
+.co-workspace .fe-composer-wrap label.co-task-context {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--fe-fg-3);
+  font-size: 0.8rem;
+  font-weight: 560;
+}
+.co-workspace .fe-composer-wrap label.co-task-context select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 420px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+}
+.co-workspace .co-behind-number > summary {
+  color: var(--fe-accent);
+  font-size: 0.82rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+.co-workspace .co-behind-number .co-task-facts {
+  margin-top: 8px;
+}
+.co-workspace .co-behind-number .co-task-facts > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.co-workspace .co-behind-number .co-task-facts dt {
+  font-size: 0.75rem;
+}
+@media (max-width: 760px) {
+  .co-workspace .fe-topbar .co-topbar-avatar {
+    display: none;
+  }
+}
+/* The phone top bar is a grid (refresh.css): search joins the icons on the first row. The employee's Settings stays
+   in their menu under Team, so the gear is left out here to keep the name readable. */
+@media (max-width: 640px) {
+  .co-workspace .co-main > .fe-topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+  .co-workspace .fe-topbar:has(> .co-signout) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  }
+  .co-workspace .fe-topbar > .co-tools-button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .co-workspace .fe-topbar > .co-inbox-toggle {
+    grid-column: 4;
+  }
+  .co-workspace .fe-topbar > .co-cockpit-toggle {
+    grid-column: 5;
+  }
+  .co-workspace .fe-topbar > .co-signout {
+    grid-column: 6;
+  }
+  .co-workspace .fe-topbar > .co-employee-settings {
+    display: none;
+  }
+}

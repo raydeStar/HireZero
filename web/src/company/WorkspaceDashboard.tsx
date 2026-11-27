@@ -200,14 +200,42 @@ export function WorkspaceDashboard({
                   </p>
                 )}
                 {layout.displays[id] === "Weekly trend" && range.length > 0 && series}
-                <details>
-                  <summary>Source and related work</summary>
-                  {definition?.description && <p>{definition.description}</p>}
-                  {latest ? (
-                    <p>Source: recorded weekly scorecard. Last saved {date(latest.recordedAt)}.</p>
-                  ) : (
-                    <p>No weekly reading has been saved for this metric.</p>
-                  )}
+                {/* Behind the number (docs/adr/0197): what it is for, what it was, where it comes from, how fresh. */}
+                <details className="co-behind-number">
+                  <summary>Behind the number</summary>
+                  <dl className="co-task-facts">
+                    <div>
+                      <dt>Goal</dt>
+                      <dd>{person.successMeasure || snapshot.data.business?.goal || "No goal recorded yet."}</dd>
+                    </div>
+                    {definition?.description && definition.description !== person.successMeasure && (
+                      <div>
+                        <dt>Measures</dt>
+                        <dd>{definition.description}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>Previous week</dt>
+                      <dd>
+                        {previous === undefined
+                          ? "Not recorded"
+                          : previous.toLocaleString() +
+                            (current !== undefined && current !== previous
+                              ? ` (${current > previous ? "+" : "−"}${Math.abs(current - previous).toLocaleString()} since)`
+                              : "")}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Data source</dt>
+                      <dd>{latest ? "Weekly scorecard, saved in HireZero" : "No weekly reading saved yet"}</dd>
+                    </div>
+                    {latest && (
+                      <div>
+                        <dt>Last updated</dt>
+                        <dd>{new Date(latest.recordedAt).toLocaleString()}</dd>
+                      </div>
+                    )}
+                  </dl>
                   {layout.displays[id] !== "Weekly trend" && range.length > 0 && series}
                   {related.length > 0 && (
                     <ul>

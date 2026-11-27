@@ -945,6 +945,7 @@ function CompanyWorkspaceContent({
             ...(prior ?? { skill: "chat", brief: {}, evidence: [], recipient: "" }),
             asMessage: true,
             reviseTaskId: undefined,
+            pinned: undefined,
             body: `About your question ("${question}"): `,
           }));
           requestAnimationFrame(() => {
@@ -958,6 +959,7 @@ function CompanyWorkspaceContent({
             ...(prior ?? { skill: "chat", brief: {}, evidence: [], recipient: "" }),
             asMessage: undefined,
             reviseTaskId: taskId,
+            pinned: undefined,
             body: lead,
           }));
           requestAnimationFrame(() => {
@@ -1204,6 +1206,9 @@ function CompanyWorkspaceContent({
           >
             Team
           </button>
+          {tab === "employee" && employee && (
+            <EmployeeAvatar name={employee.name} roleId={employee.roleId} className="co-topbar-avatar" />
+          )}
           <div>
             <h1>
               {tab === "home"
@@ -1251,6 +1256,16 @@ function CompanyWorkspaceContent({
             </nav>
           )}
           <span className="fe-topbar-spacer" />
+          {tab === "employee" && employee && route.employeePanel !== "settings" && (
+            <button
+              className="fe-icon-button co-employee-settings"
+              aria-label={"Settings for " + employee.name}
+              title="Role settings"
+              onClick={() => employeeDestination(employee, "settings")}
+            >
+              <Settings size={17} />
+            </button>
+          )}
           <button
             className="co-tools-button"
             aria-label="Workspace tools"

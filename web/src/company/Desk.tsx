@@ -122,6 +122,7 @@ export function Desk({
         ...(previous ?? { body: "", skill: "chat", brief: {}, evidence: [], recipient: "", delivery: "send" }),
         body: `About your question ("${question}"): `,
         reviseTaskId: undefined,
+        pinned: undefined,
       }));
       requestAnimationFrame(() => {
         const box = root.current?.querySelector<HTMLTextAreaElement>(".fe-composer textarea");
@@ -136,6 +137,7 @@ export function Desk({
         body: lead,
         asMessage: undefined,
         reviseTaskId: taskId,
+        pinned: undefined,
       }));
       requestAnimationFrame(() => {
         const box = root.current?.querySelector<HTMLTextAreaElement>(".fe-composer textarea");

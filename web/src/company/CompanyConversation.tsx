@@ -18,7 +18,7 @@ import { ConversationJob } from "./ConversationJob";
 import { MeasuredJob } from "./MeasuredJob";
 import { ConnectCard } from "./ConnectCard";
 import { DraftMarkdown } from "./DraftMarkdown";
-import { employeeState, humanize, taskState, workName } from "./labels";
+import { employeeState, humanize, shortId, taskState, workName } from "./labels";
 import { useMemberAccess } from "./MemberAccess";
 import { ModelChoice } from "./ModelChoice";
 import { readableReply, replyFields, stoppedReply } from "./replyText";
@@ -52,6 +52,9 @@ export type ConversationDraft = {
   asMessage?: boolean;
   // A correction started from a proposal ("Change this" on a round's job) goes to that proposal's task.
   reviseTaskId?: string;
+  // The owner chose that proposal in the Task context picker (docs/adr/0197): the message revises it whatever its
+  // wording. Without a choice, wording detection stays the fallback (docs/adr/0189).
+  pinned?: boolean;
 };
 const emptyDraft = (): ConversationDraft => ({
   body: "",
@@ -239,7 +242,7 @@ export function CompanyConversation({
   const revision =
     draft.asMessage || structured || attached.length
       ? undefined
-      : aimed && revisionWords(draft.body)
+      : aimed && (draft.pinned || revisionWords(draft.body))
         ? { clear: aimed }
         : looksLikeRevision(draft.body)
           ? revisionTarget(taskDrafts, openWork)
@@ -349,7 +352,7 @@ export function CompanyConversation({
       await prepareRevisionRun(run, result, snapshot.capabilities);
       updateDraft(scope, (current) =>
         JSON.stringify(current ?? sent) === JSON.stringify(sent)
-          ? { ...sent, body: "", asMessage: undefined, reviseTaskId: undefined }
+          ? { ...sent, body: "", asMessage: undefined, reviseTaskId: undefined, pinned: undefined }
           : (current ?? sent),
       );
       if (mounted.current) {
@@ -432,7 +435,15 @@ export function CompanyConversation({
       if (sendNow) started = await authorizePrepared(result as { task?: Work });
       updateDraft(scope, (current) =>
         JSON.stringify(current ?? sent) === JSON.stringify(sent)
-          ? { ...sent, body: "", brief: {}, attachments: [], asMessage: undefined, reviseTaskId: undefined }
+          ? {
+              ...sent,
+              body: "",
+              brief: {},
+              attachments: [],
+              asMessage: undefined,
+              reviseTaskId: undefined,
+              pinned: undefined,
+            }
           : (current ?? sent),
       );
       if (mounted.current) {
@@ -753,6 +764,33 @@ export function CompanyConversation({
               {notice}
             </p>
           )}
+          {taskDrafts.length > 0 && !structured && (
+            <label className="co-composer-target co-task-context">
+              Task context
+              <select
+                value={aimed ? aimed.task.id : draft.asMessage ? "message" : ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  update(
+                    value === ""
+                      ? { asMessage: undefined, reviseTaskId: undefined, pinned: undefined }
+                      : value === "message"
+                        ? { asMessage: true, reviseTaskId: undefined, pinned: undefined }
+                        : { asMessage: undefined, reviseTaskId: value, pinned: true },
+                  );
+                }}
+              >
+                <option value="">Automatic: decide from what I write</option>
+                <option value="message">No task: a new message</option>
+                {taskDrafts.map(({ task, artifact }) => (
+                  <option key={task.id} value={task.id}>
+                    {(shortId(task) ? shortId(task) + " · " : "") + workTitle(snapshot, task)} · draft{" "}
+                    {artifact.version}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {revision && "clear" in revision && (
             <div className="co-revision-target" role="status" aria-label="Revision target">
               <p>
@@ -764,7 +802,7 @@ export function CompanyConversation({
                 <button
                   className="co-link"
                   type="button"
-                  onClick={() => update({ asMessage: true, reviseTaskId: undefined })}
+                  onClick={() => update({ asMessage: true, reviseTaskId: undefined, pinned: undefined })}
                 >
                   Send as a message instead
                 </button>
@@ -787,7 +825,7 @@ export function CompanyConversation({
               <button
                 className="co-link"
                 type="button"
-                onClick={() => update({ asMessage: true, reviseTaskId: undefined })}
+                onClick={() => update({ asMessage: true, reviseTaskId: undefined, pinned: undefined })}
               >
                 Send as a message instead
               </button>
