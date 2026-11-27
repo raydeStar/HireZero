@@ -1081,7 +1081,7 @@ try {
   );
   assert.match(originalArtifact.body, /starter kit has everything/);
   await evaluate(
-    "[...document.querySelectorAll('.co-task-panels button')].find(b=>b.textContent==='Conversation').click()",
+    "[...document.querySelectorAll('.co-task-panels button')].find(b=>b.textContent==='Chat').click()",
   );
   await fill(
     ".co-task-composer textarea",

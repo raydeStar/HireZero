@@ -193,3 +193,138 @@
   font-weight: 570;
   color: var(--fe-fg);
 }
+
+/* Step 2 (docs/adr/0197): the work window as a task drawer. A header with the employee, a serif title and a state
+   chip; four underlined tabs (Chat, Proposal, Evidence, History); calm facts in History. */
+.co-workspace .co-work-window {
+  background: var(--fe-surface);
+}
+.co-workspace .co-chat-and-work > .co-work-window {
+  flex-basis: min(520px, 44%);
+  box-shadow: -12px 0 28px -24px rgba(36, 36, 48, 0.35);
+}
+.co-workspace .co-work-window-head {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 0;
+}
+.co-workspace .co-work-window-head > .co-avatar {
+  margin-top: 2px;
+}
+.co-workspace .co-work-window-head strong {
+  font-family: var(--hz-serif);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--hz-title);
+}
+.co-workspace .co-work-window-head small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.co-workspace .co-work-window-head small .co-short-id {
+  margin: 0;
+}
+
+.co-state-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: var(--fe-surface-3);
+  color: var(--fe-fg-3);
+}
+.co-state-review {
+  background: #fbefd9;
+  color: #8a5a10;
+}
+.co-state-progress {
+  background: var(--fe-accent-soft);
+  color: var(--fe-accent);
+}
+.co-state-waiting {
+  background: #fdeadf;
+  color: #9a4a1c;
+}
+.co-state-ready {
+  background: #e2f3ea;
+  color: #23704a;
+}
+.co-state-stopped {
+  background: #f8e4e6;
+  color: #9b2f3c;
+}
+:root[data-theme="dark"] .co-state-review {
+  background: rgba(240, 180, 80, 0.15);
+  color: #f0c77e;
+}
+:root[data-theme="dark"] .co-state-waiting {
+  background: rgba(240, 140, 90, 0.15);
+  color: #f2ad86;
+}
+:root[data-theme="dark"] .co-state-ready {
+  background: rgba(90, 200, 140, 0.14);
+  color: #8fdcb3;
+}
+:root[data-theme="dark"] .co-state-stopped {
+  background: rgba(240, 110, 125, 0.14);
+  color: #f2a0aa;
+}
+
+.co-workspace .co-work-window .co-task-panels {
+  gap: 2px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--fe-line);
+}
+.co-workspace .co-work-window .co-task-panels button {
+  margin-bottom: -1px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fe-fg-3);
+  font-weight: 560;
+}
+.co-workspace .co-work-window .co-task-panels button:hover {
+  color: var(--fe-fg);
+  background: transparent;
+}
+.co-workspace .co-work-window .co-task-panels button[aria-current="page"] {
+  border-bottom-color: var(--fe-accent);
+  color: var(--fe-fg);
+}
+.co-workspace .co-work-window-body {
+  padding: 14px 16px;
+}
+
+.co-task-facts {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--fe-line);
+  border-radius: 10px;
+  background: var(--fe-surface-2);
+  font-size: 0.85rem;
+}
+.co-task-facts > div {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 8px;
+}
+.co-task-facts dt {
+  color: var(--fe-fg-3);
+}
+.co-task-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

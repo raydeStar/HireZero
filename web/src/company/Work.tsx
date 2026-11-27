@@ -7,6 +7,7 @@ import { needsSeparateReview, waitingDependencies, workGroups, workRequestLine, 
 import { priorityItems, type WorkFilter, type WorkPriority } from "./workPriority";
 import { shortId, taskState } from "./labels";
 import { ago, useNow } from "./time";
+import { EmployeeAvatar } from "./EmployeeAvatar";
 import { useMemberAccess } from "./MemberAccess";
 import { WorkContext } from "./WorkContext";
 import { ArtifactRevision, RevisionDiff } from "./ArtifactRevision";
@@ -14,8 +15,26 @@ import { ArtifactSources } from "./ArtifactSources";
 import { DraftMarkdown } from "./DraftMarkdown";
 import { canRequestRevision, pendingDraft } from "./workRevision";
 
-const taskPanels = ["proposal", "conversation", "evidence", "history"] as const;
+// The task drawer's tabs, in the order the owner reads them (docs/adr/0197). "conversation" keeps its name in links.
+const taskPanels = ["conversation", "proposal", "evidence", "history"] as const;
 export type WorkPanel = (typeof taskPanels)[number];
+const panelLabels: Record<WorkPanel, string> = {
+  conversation: "Chat",
+  proposal: "Proposal",
+  evidence: "Evidence",
+  history: "History",
+};
+
+// The state chip's tone: one color per kind of state, the label from taskState.
+export function stateTone(state: string) {
+  if ((workGroups.review as readonly string[]).includes(state)) return "review";
+  if ((workGroups.progress as readonly string[]).includes(state)) return "progress";
+  if (state === "blocked") return "waiting";
+  if (state === "queued") return "queued";
+  if (state === "completed") return "ready";
+  return "stopped";
+}
+const tokens = (value: number) => new Intl.NumberFormat(undefined, { notation: "compact" }).format(value);
 export function readWorkPanel(value: string | null) {
   return taskPanels.find((panel) => value === panel);
 }
@@ -186,20 +205,34 @@ export function WorkWindow({
   const original = task.revision
     ? snapshot.data.artifacts.find((item) => item.id === task.revision?.artifactId)
     : undefined;
+  const state = workState(snapshot, task);
+  const times = snapshot.data.taskTimes?.[task.id];
+  const usage = (snapshot.data.measured ?? [])
+    .filter((item) => item.taskId === task.id && item.usage)
+    .reduce(
+      (sum, item) => ({
+        input: sum.input + item.usage!.inputTokens,
+        output: sum.output + item.usage!.outputTokens,
+        runs: sum.runs + 1,
+      }),
+      { input: 0, output: 0, runs: 0 },
+    );
   return (
     <section className="fe-window co-work-window" tabIndex={-1} aria-label={"Work: " + workTitle(snapshot, task)}>
       <header className="co-work-window-head">
+        <EmployeeAvatar name={employee?.name ?? "Former employee"} roleId={employee?.roleId} />
         <div>
           <strong>{workTitle(snapshot, task)}</strong>
           <WorkContext snapshot={snapshot} taskId={task.id} />
           <small>
             {shortId(task) && <span className="co-short-id">{shortId(task)}</span>}
-            {(employee?.name ?? "Former employee") +
-              " · " +
-              (task.state === "awaiting_review" &&
+            <span className={"co-state-chip co-state-" + stateTone(state)}>
+              {task.state === "awaiting_review" &&
               snapshot.data.artifacts.some((artifact) => artifact.taskId === task.id)
                 ? "Draft ready"
-                : taskState(workState(snapshot, task), canWork))}
+                : taskState(state, canWork)}
+            </span>
+            {employee?.name ?? "Former employee"}
           </small>
         </div>
         {onExpand && (
@@ -219,7 +252,7 @@ export function WorkWindow({
       <nav className="co-task-panels" aria-label="Task view">
         {taskPanels.map((item) => (
           <button key={item} aria-current={panel === item ? "page" : undefined} onClick={() => onPanel(item)}>
-            {item[0]!.toUpperCase() + item.slice(1)}
+            {panelLabels[item]}
           </button>
         ))}
       </nav>
@@ -231,6 +264,35 @@ export function WorkWindow({
               Task {task.id} · work version {task.version}
               {artifact && ` · draft version ${artifact.version}`}
             </p>
+            <dl className="co-task-facts">
+              {times && (
+                <div>
+                  <dt>Started</dt>
+                  <dd>{new Date(times.started).toLocaleString()}</dd>
+                </div>
+              )}
+              {times && (
+                <div>
+                  <dt>Last change</dt>
+                  <dd>{new Date(times.updated).toLocaleString()}</dd>
+                </div>
+              )}
+              {usage.runs > 0 && (
+                <div>
+                  <dt>Model use</dt>
+                  <dd>
+                    {tokens(usage.input)} in · {tokens(usage.output)} out over {usage.runs}{" "}
+                    {usage.runs === 1 ? "run" : "runs"}
+                  </dd>
+                </div>
+              )}
+              {task.modelRoute && (
+                <div>
+                  <dt>Model</dt>
+                  <dd>{task.modelRoute}</dd>
+                </div>
+              )}
+            </dl>
             {events && <WorkTrail snapshot={snapshot} task={task} events={events} expanded />}
             {task.revision && (
               <p className="co-muted">
