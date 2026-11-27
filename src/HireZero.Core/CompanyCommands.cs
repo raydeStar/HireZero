@@ -736,6 +736,13 @@ public sealed partial class CompanyStore
         + (employee.RoleTitle is { } title ? "\nRole title: " + title : "")
         + (employee.SuccessMeasure is { } measure ? "\nSuccess measure: " + measure : "");
 
+    // Numbers only grow and are never reused. A company that had tasks before numbering continues after their count.
+    private int NextTaskNumber(StoreConnection db)
+    {
+        var tasks = All<CompanyTask>(db);
+        return Math.Max(tasks.Select(t => t.Number).DefaultIfEmpty(0).Max(), tasks.Length) + 1;
+    }
+
     private CompanyTask NewTask(
         StoreConnection db,
         string employee,
@@ -802,7 +809,8 @@ public sealed partial class CompanyStore
             CompanyKnowledgeId: All<CompanyKnowledge>(db)
                 .LastOrDefault(k => k.DepartmentId is null && k.State == "approved")
                 ?.Id,
-            RoleScope: EmployeeRoleScope(e)
+            RoleScope: EmployeeRoleScope(e),
+            Number: NextTaskNumber(db)
         );
         var execution = Role(e.RoleId).ExecutionSkills.Contains(skill);
         // Actions never call a model, so they carry no route.

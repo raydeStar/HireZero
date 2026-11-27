@@ -1,4 +1,5 @@
 import { customerView, tokensUsed } from "./audience";
+import { EmployeeAvatar } from "./EmployeeAvatar";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, MessageSquareText } from "lucide-react";
 import type { Employee, Snapshot, Work } from "./api";
@@ -40,9 +41,9 @@ export function firstLine(body: string, max = 140) {
 }
 
 // A steady colour per name, so each employee is recognisable at a glance (UX round 10).
-export function avatarStyle(name: string) {
-  let hue = 0;
-  for (const c of name) hue = (hue * 31 + c.charCodeAt(0)) % 360;
+export function avatarStyle(name: string, fixedHue?: number) {
+  let hue = fixedHue ?? 0;
+  if (fixedHue === undefined) for (const c of name) hue = (hue * 31 + c.charCodeAt(0)) % 360;
   return { "--hz-hue": String(hue) } as CSSProperties;
 }
 
@@ -554,10 +555,9 @@ export function Home({
             {d.employees.map((e) => (
               <article className="co-team-card" key={e.id}>
                 <header>
-                  <span className="co-avatar" aria-hidden="true" style={avatarStyle(e.name)}>
-                    {initials(e.name)}
+                  <EmployeeAvatar name={e.name} roleId={e.roleId}>
                     <i className={"co-presence " + e.state} />
-                  </span>
+                  </EmployeeAvatar>
                   <span className="co-person-text">
                     <b>{e.name}</b>
                     <small>{roleName(d.roles, e.roleId)}</small>

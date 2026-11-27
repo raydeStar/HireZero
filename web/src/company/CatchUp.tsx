@@ -85,7 +85,7 @@ export function CatchUp({
   const ready = news.finished.filter((t) => readyDraft(snapshot, t)).at(-1);
   const waiting = needs.filter((n) => n.employeeId === employee.id || !n.employeeId);
   return (
-    <EmployeeSays name={employee.name} label={employee.name + " catching you up"}>
+    <EmployeeSays name={employee.name} roleId={employee.roleId} label={employee.name + " catching you up"}>
       <p>
         Welcome back.
         {finished.length > 0 &&

@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
-import { avatarStyle, initials } from "./Home";
+import { EmployeeAvatar } from "./EmployeeAvatar";
 
 // The employee speaking in the chat (docs/adr/0185): a short line in their own voice, built from what really
 // happened (an approval, work finishing, a reply on its way). It is not a model reply and is never stored.
 export function EmployeeSays({
   name,
+  roleId,
   label,
   tag,
   time,
   children,
 }: {
   name: string;
+  roleId?: string;
   label: string;
   tag?: string;
   time?: string;
@@ -18,9 +20,7 @@ export function EmployeeSays({
 }) {
   return (
     <article className="fe-msg assistant co-says" aria-label={label}>
-      <span className="co-avatar co-msg-avatar" aria-hidden="true" style={avatarStyle(name)}>
-        {initials(name)}
-      </span>
+      <EmployeeAvatar name={name} roleId={roleId} className="co-msg-avatar" />
       <div className="fe-msg-body">
         <div className="fe-msg-meta">
           <strong>{name}</strong>

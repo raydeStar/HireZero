@@ -170,7 +170,9 @@ public sealed record CompanyTask(
     [property: System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     )]
-        string? RoleScope = null
+        string? RoleScope = null,
+    // The task's short number in its company (docs/adr/0197), shown as HZ-104. Zero for tasks made before numbering.
+    int Number = 0
 );
 
 public sealed record CompanyTaskRevision(

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { EmployeeAvatar } from "./EmployeeAvatar";
 import { AboutYou } from "./AboutYou";
 import { EmployeeSays, Working } from "./EmployeeSays";
 import { useNow } from "./time";
@@ -17,7 +18,6 @@ import { ConversationJob } from "./ConversationJob";
 import { MeasuredJob } from "./MeasuredJob";
 import { ConnectCard } from "./ConnectCard";
 import { DraftMarkdown } from "./DraftMarkdown";
-import { avatarStyle, initials } from "./Home";
 import { employeeState, humanize, taskState, workName } from "./labels";
 import { useMemberAccess } from "./MemberAccess";
 import { ModelChoice } from "./ModelChoice";
@@ -661,9 +661,7 @@ export function CompanyConversation({
                       data-message-id={message.id}
                     >
                       {message.author !== "owner" && target && (
-                        <span className="co-avatar co-msg-avatar" aria-hidden="true" style={avatarStyle(target.name)}>
-                          {initials(target.name)}
-                        </span>
+                        <EmployeeAvatar name={target.name} roleId={target.roleId} className="co-msg-avatar" />
                       )}
                       <div className="fe-msg-body">
                         {/* Your messages are the right-hand bubbles; a reply names its employee and that it is AI. */}
@@ -1164,7 +1162,7 @@ function ReplyTurn({
   return (
     <>
       {writing && employee && (
-        <EmployeeSays name={employee.name} label={employee.name + " is replying"}>
+        <EmployeeSays name={employee.name} roleId={employee.roleId} label={employee.name + " is replying"}>
           <Working>
             {slow ? "Still writing. Longer replies take a little while." : "Reading your message and writing back…"}
           </Working>

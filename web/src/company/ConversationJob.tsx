@@ -215,7 +215,7 @@ export function ConversationJob({
   return (
     <>
       {!focused && measured?.job.state === "dispatched" && (
-        <EmployeeSays name={employee.name} label={employee.name + " is working"}>
+        <EmployeeSays name={employee.name} roleId={employee.roleId} label={employee.name + " is working"}>
           <Working>Working on “{workTitle(snapshot, t)}”. I’ll put the draft here when it’s done.</Working>
         </EmployeeSays>
       )}
@@ -665,7 +665,7 @@ export function ConversationJob({
         <Said snapshot={snapshot} employee={employee} />
       ) : (
         approvedDraft && (
-          <EmployeeSays name={employee.name} label={employee.name + " on your approval"}>
+          <EmployeeSays name={employee.name} roleId={employee.roleId} label={employee.name + " on your approval"}>
             <p>
               Thanks. I’ll treat “{workTitle(snapshot, t)}” as final. I won’t post or send it anywhere; that part’s
               yours.

@@ -133,6 +133,8 @@ export type Work = {
   planId?: string | null;
   meetingId?: string | null;
   scheduleRunId?: string | null;
+  // The task's short number in its company, shown as HZ-104 (docs/adr/0197). Zero or missing before numbering.
+  number?: number;
 };
 export type ConnectionRequest = {
   id: string;

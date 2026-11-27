@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { Snapshot, Work } from "./api";
-import { taskState, workName } from "./labels";
+import { shortId, taskState, workName } from "./labels";
 import { ago, elapsed, useNow } from "./time";
 import { dollars } from "./money";
 import { useMemberAccess } from "./MemberAccess";
@@ -246,6 +246,7 @@ export function Cockpit({
             : need.detail.replace(/\byour /g, "")
           : taskState(workState(snapshot, task!), canWork);
     const cancel = task && canWork && cancellable.includes(task.state) && group !== "review";
+    const number = shortId(task ?? d.tasks.find((t) => t.id === need?.taskId));
     return (
       <li
         key={entry.id}
@@ -292,6 +293,7 @@ export function Cockpit({
           <span>{title(entry)}</span>
           <WorkContext snapshot={snapshot} taskId={task?.id ?? need?.taskId} />
           <small>
+            {number && <span className="co-short-id">{number}</span>}
             {entry.employeeId && `${nameOf(entry.employeeId)} · `}
             {dependencies.length > 0 && <LockKeyhole size={11} aria-hidden="true" />}
             {description}

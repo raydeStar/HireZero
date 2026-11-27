@@ -45,7 +45,11 @@ export type OnboardingProps = {
   // The owner prefers the form.
   onUseForm: () => void;
 };
+// How an employee of this role looks (docs/adr/0197): a hue for the avatar and accents, and a small glyph. Presentation
+// only, so it needs no manifest slot.
+export type RoleIdentity = { hue: number; Glyph: ComponentType<{ size?: number; strokeWidth?: number }> };
 export type CompanyRoleUi = {
+  identity?: RoleIdentity;
   // Shown with the "concierge" UI slot: onboarding for a company with no team yet.
   onboarding?: ComponentType<OnboardingProps>;
   skillInputs?: Record<string, SkillInput>;
@@ -84,6 +88,9 @@ const contributions = import.meta.glob<{ companyUi: CompanyRoleUi }>("./*/compan
 const byRole: Record<string, CompanyRoleUi> = Object.fromEntries(
   Object.entries(contributions).map(([path, module]) => [path.split("/")[1], module.companyUi]),
 );
+
+export const roleIdentity = (roleId: string | undefined): RoleIdentity | undefined =>
+  roleId ? byRole[roleId]?.identity : undefined;
 
 export function skillInput(role: Role | undefined, skill: string): SkillInput | undefined {
   if (!role?.uiSlots?.includes("skill-input:" + skill)) return undefined;

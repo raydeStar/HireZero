@@ -1,4 +1,5 @@
 import { customerView } from "./audience";
+import { EmployeeAvatar } from "./EmployeeAvatar";
 import type { ReactNode } from "react";
 import type { Employee, Snapshot, Work } from "./api";
 import { workGroups, workState, workTitle, type Need } from "./Cockpit";
@@ -6,7 +7,6 @@ import { roleName } from "./labels";
 import { readyDraft } from "./readyDrafts";
 import { noteLines } from "../roles/company";
 import { ago, elapsed, useNow } from "./time";
-import { avatarStyle, initials } from "./Home";
 
 type Line = { key: string; text: ReactNode; action?: [string, () => void] };
 
@@ -138,10 +138,9 @@ export function TeamNote({
     });
   return (
     <section className="co-team-note" aria-label={lead.name + "’s note"}>
-      <span className="co-avatar co-team-note-avatar" aria-hidden="true" style={avatarStyle(lead.name)}>
-        {initials(lead.name)}
+      <EmployeeAvatar name={lead.name} roleId={lead.roleId} className="co-team-note-avatar">
         <i className={"co-presence " + (running ? "working" : lead.state)} />
-      </span>
+      </EmployeeAvatar>
       <div className="co-team-note-body">
         <p className="co-team-note-who">
           <b>{lead.name}</b> · {roleName(d.roles, lead.roleId)}

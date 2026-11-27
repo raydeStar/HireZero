@@ -74,3 +74,6 @@ export function provenance(role: Role | undefined, value: string): string {
   if (value === "browser-capture") return "Selected website capture";
   return humanize(value);
 }
+
+// A task's short name in the interface (docs/adr/0197). Raw ids stay in History and the audit log.
+export const shortId = (task: { number?: number } | undefined) => (task?.number ? "HZ-" + task.number : "");

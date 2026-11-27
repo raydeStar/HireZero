@@ -5,7 +5,7 @@ import { ConversationJob } from "./ConversationJob";
 import { WorkTrail } from "./WorkTrail";
 import { needsSeparateReview, waitingDependencies, workGroups, workRequestLine, workState, workTitle } from "./Cockpit";
 import { priorityItems, type WorkFilter, type WorkPriority } from "./workPriority";
-import { taskState } from "./labels";
+import { shortId, taskState } from "./labels";
 import { ago, useNow } from "./time";
 import { useMemberAccess } from "./MemberAccess";
 import { WorkContext } from "./WorkContext";
@@ -112,6 +112,7 @@ export function WorkBoard({
                         <WorkContext snapshot={snapshot} taskId={t.id} />
                         {workRequestLine(t) && <q className="co-work-asked">{workRequestLine(t)}</q>}
                         <small>
+                          {shortId(t) && <span className="co-short-id">{shortId(t)}</span>}
                           {(everyone ? nameOf(t.employeeId) + " · " : "") + taskState(workState(snapshot, t), canWork)}
                           {waitingDependencies(snapshot, t).length
                             ? " · Waiting on " + waitingDependencies(snapshot, t).join(", ")
@@ -192,6 +193,7 @@ export function WorkWindow({
           <strong>{workTitle(snapshot, task)}</strong>
           <WorkContext snapshot={snapshot} taskId={task.id} />
           <small>
+            {shortId(task) && <span className="co-short-id">{shortId(task)}</span>}
             {(employee?.name ?? "Former employee") +
               " · " +
               (task.state === "awaiting_review" &&

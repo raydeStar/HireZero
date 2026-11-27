@@ -1,0 +1,195 @@
+/* The desk redesign, step 1 (docs/adr/0197): the visual system. A light, quiet base, one violet accent, Inter for the
+   interface and Instrument Serif for page titles, employees shown by their role's color and glyph. Loaded last, so its
+   tokens win over the older layers; rules below only restyle the shell, the team sidebar and the work queue. */
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/instrument-serif.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --hz-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --fe-font: "Inter Variable", Inter, "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
+}
+
+:root,
+:root[data-theme="light"] {
+  --fe-bg: #fbfbfd;
+  --fe-surface: #ffffff;
+  --fe-surface-2: #f5f5f8;
+  --fe-surface-3: #ebebf0;
+  --fe-hover: #f1eff7;
+  --fe-line: #e2e2e9;
+  --fe-line-2: #d4d4de;
+  --fe-fg: #242430;
+  --fe-fg-2: #3f3f4d;
+  --fe-fg-3: #626375;
+  --fe-fg-4: #9696a6;
+  --fe-accent: #5e4a9c;
+  --fe-accent-hover: #4f3d89;
+  --fe-accent-soft: #eeeaf7;
+  --fe-accent-line: #d6ceed;
+  --fe-accent-ink: #ffffff;
+  --fe-user-bubble: #f1eff7;
+  --fe-shadow: 0 1px 2px rgba(36, 36, 48, 0.04);
+  --fe-shadow-lg: 0 18px 40px -20px rgba(36, 36, 48, 0.24), 0 2px 6px rgba(36, 36, 48, 0.05);
+  /* The main button is the accent, as in the mockup. */
+  --hz-ink: #5e4a9c;
+  --hz-ink-hover: #4f3d89;
+  --hz-on-ink: #ffffff;
+  --hz-side: #f3f3f7;
+  --hz-selected: #e4e0f1;
+  --hz-selected-fg: #463879;
+  --hz-title: #252231;
+  /* The deep color of an employee's lead card (used from step 3). */
+  --hz-hero-1: #30274f;
+  --hz-hero-2: #433568;
+}
+
+:root[data-theme="dark"] {
+  --fe-bg: #121117;
+  --fe-surface: #19181f;
+  --fe-surface-2: #1f1e27;
+  --fe-surface-3: #2a2833;
+  --fe-hover: #24222d;
+  --fe-line: #2b2935;
+  --fe-line-2: #3a3846;
+  --fe-fg: #ecebf2;
+  --fe-fg-2: #c9c7d4;
+  --fe-fg-3: #9a98aa;
+  --fe-fg-4: #6c6a7c;
+  --fe-accent: #a897e6;
+  --fe-accent-hover: #bcaef0;
+  --fe-accent-soft: rgba(168, 151, 230, 0.13);
+  --fe-accent-line: rgba(168, 151, 230, 0.34);
+  --fe-accent-ink: #15131d;
+  --fe-user-bubble: rgba(168, 151, 230, 0.14);
+  --fe-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --fe-shadow-lg: 0 16px 40px -16px rgba(0, 0, 0, 0.7), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --hz-ink: #8f7cd6;
+  --hz-ink-hover: #a897e6;
+  --hz-on-ink: #15131d;
+  --hz-side: #16151c;
+  --hz-selected: #2c2840;
+  --hz-selected-fg: #d9d0fa;
+  --hz-title: #f1effa;
+  --hz-hero-1: #2a2245;
+  --hz-hero-2: #3a2e5c;
+}
+
+.co-workspace {
+  font-family: var(--fe-font);
+  color: var(--fe-fg);
+}
+
+/* Page titles in the serif. */
+.co-workspace .fe-topbar h1 {
+  font-family: var(--hz-serif);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--hz-title);
+}
+.co-workspace .fe-topbar {
+  background: var(--fe-surface);
+  border-bottom: 1px solid var(--fe-line);
+  min-height: 62px;
+}
+
+/* Team sidebar: a soft rail, violet selection. */
+.co-workspace .co-conversations {
+  background: var(--hz-side);
+  border-right: 1px solid var(--fe-line);
+}
+.co-workspace .co-team-heading h2 {
+  font-size: 1.05rem;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+}
+.co-workspace .co-conversations .co-person {
+  border-radius: 8px;
+  color: var(--fe-fg-2);
+}
+.co-workspace .co-conversations .co-person:hover:not(:disabled) {
+  background: var(--fe-hover);
+}
+.co-workspace .co-conversations .co-person[aria-current="page"] {
+  background: var(--hz-selected);
+  color: var(--hz-selected-fg);
+}
+.co-workspace .co-conversations .co-person[aria-current="page"] .co-person-text small {
+  color: var(--hz-selected-fg);
+  opacity: 0.8;
+}
+.co-workspace .co-team-label h3 {
+  font-size: 0.78rem;
+  font-weight: 640;
+  color: var(--fe-fg-3);
+}
+.co-workspace .co-conversations .co-avatar-company {
+  background: transparent;
+  color: var(--fe-fg-3);
+}
+
+/* Employee avatars: a rounded tile in the role's color with its glyph (docs/adr/0197). */
+.co-workspace .co-avatar.co-avatar-role {
+  border-radius: 10px;
+  background: hsl(var(--hz-hue) 70% 93%);
+  color: hsl(var(--hz-hue) 45% 38%);
+}
+:root[data-theme="dark"] .co-workspace .co-avatar.co-avatar-role {
+  background: hsl(var(--hz-hue) 28% 24%);
+  color: hsl(var(--hz-hue) 70% 82%);
+}
+.co-workspace .co-avatar.co-avatar-role svg {
+  width: 60%;
+  height: 60%;
+}
+
+/* Short task numbers (HZ-104) before the status line. */
+.co-short-id {
+  display: inline-block;
+  margin-inline-end: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--fe-surface-3);
+  color: var(--fe-fg-3);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  vertical-align: 1px;
+}
+
+/* Work queue: quiet sections, rows as cards on hover, counts as small chips. */
+.co-workspace .co-work-queue {
+  background: var(--fe-surface);
+}
+.co-workspace .co-work-queue .co-queue-section {
+  font-size: 0.8rem;
+  font-weight: 640;
+  color: var(--fe-fg-3);
+}
+.co-workspace .co-work-queue .fe-count,
+.co-workspace .co-work-group .fe-count {
+  min-width: 22px;
+  border-radius: 6px;
+  background: var(--fe-surface-3);
+  color: var(--fe-fg-3);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.co-workspace .co-work-queue .fe-up-next-title {
+  border-radius: 9px;
+}
+.co-workspace .co-work-queue .fe-up-next-title:hover {
+  background: var(--fe-hover);
+}
+.co-workspace .co-work-queue .fe-up-next-title > span:first-child {
+  font-weight: 570;
+  color: var(--fe-fg);
+}

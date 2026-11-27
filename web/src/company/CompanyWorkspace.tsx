@@ -1,4 +1,5 @@
 import { FreeAllowance } from "./allowance";
+import { EmployeeAvatar } from "./EmployeeAvatar";
 import { setCustomerView } from "./audience";
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
@@ -45,7 +46,7 @@ import {
   Sun,
   LogOut,
 } from "lucide-react";
-import { avatarStyle, Home, initials, isWorking, teamStatus } from "./Home";
+import { Home, isWorking, teamStatus } from "./Home";
 import { LiveStrip } from "./LiveStrip";
 import { Desk, deskReady, deskThread } from "./Desk";
 import { goalStartUnfinished, startedWork } from "./GoalStart";
@@ -71,6 +72,7 @@ import "./company.css";
 import "./refresh.css";
 import "./studio.css";
 import "./employeeWorkspace.css";
+import "./desk.css";
 import { employeeState, humanize, roleName, taskState } from "./labels";
 // A conversation's mode (Chat or Work) and its open work are part of the address (docs/adr/0040-the-muse-layout.md).
 const hubSections = [
@@ -762,10 +764,9 @@ function CompanyWorkspaceContent({
         {d.employees.map((e) => (
           <article className="co-team-card" key={e.id}>
             <header>
-              <span className="co-avatar" aria-hidden="true">
-                {initials(e.name)}
+              <EmployeeAvatar name={e.name} roleId={e.roleId}>
                 <i className={"co-presence " + e.state} />
-              </span>
+              </EmployeeAvatar>
               <span className="co-person-text">
                 <b>{e.name}</b>
                 <small>
@@ -1123,10 +1124,9 @@ function CompanyWorkspaceContent({
                 aria-label={person.name + " · " + (person.roleTitle || roleName(d.roles, person.roleId))}
                 onClick={() => chooseEmployee(person)}
               >
-                <span className="co-avatar" aria-hidden="true" style={avatarStyle(person.name)}>
-                  {initials(person.name)}
+                <EmployeeAvatar name={person.name} roleId={person.roleId}>
                   <i className={"co-presence " + person.state + (isWorking(snapshot, person) ? " working" : "")} />
-                </span>
+                </EmployeeAvatar>
                 <span className="co-person-text">
                   <b>{person.name}</b>
                   {/* What they are doing now, not only whether they are active (UX round 10). */}

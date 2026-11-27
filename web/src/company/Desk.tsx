@@ -1,11 +1,12 @@
 import { customerView } from "./audience";
+import { EmployeeAvatar } from "./EmployeeAvatar";
 import { useEffect, useRef, useState } from "react";
 import { ChevronsDownUp, ChevronsUpDown, LayoutDashboard, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import type { Employee, Event, Snapshot, ThreadDetail, Work } from "./api";
 import { CompanyConversation, type ConversationDraft } from "./CompanyConversation";
 import type { Need } from "./Cockpit";
-import { avatarStyle, initials, teamStatus } from "./Home";
+import { teamStatus } from "./Home";
 import { roleName } from "./labels";
 import { homeActions, homeCards } from "../roles/company";
 import { useMemberAccess } from "./MemberAccess";
@@ -146,9 +147,7 @@ export function Desk({
   return (
     <div className="co-desk" ref={root}>
       <header className="co-desk-head">
-        <span className="co-avatar" aria-hidden="true" style={avatarStyle(employee.name)}>
-          {initials(employee.name)}
-        </span>
+        <EmployeeAvatar name={employee.name} roleId={employee.roleId} />
         <span className="co-desk-who">
           {active.length > 1 ? (
             <select
