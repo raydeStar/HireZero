@@ -523,7 +523,8 @@ try {
     path.join(repo, "test-results/task-handoff-mobile.png"),
     Buffer.from(mobile.data, "base64"),
   );
-  // A full history must remain reachable: twelve neat rows are no excuse for losing the thirteenth.
+  // A full history must remain reachable: twelve neat rows are no excuse for losing the thirteenth. Canceled work is
+  // listed under Declined (docs/adr/0197), paged like the other finished sections.
   const history =
     await evaluate(`(async()=>{const command=async(action,fields)=>{const r=await fetch('/api/company/commands',{method:'POST',headers:{'Content-Type':'application/json','X-Dev-Request':'1'},body:JSON.stringify({requestId:crypto.randomUUID(),action,...fields})});if(!r.ok)throw Error(action+' '+r.status+' '+await r.text());return r.json();};const ids=[];
     for(let i=1;i<=13;i++){const saved=await command('message.send',{employeeId:${JSON.stringify(recipient.id)},threadId:${JSON.stringify(recipientThread.id)},skill:'developer-work',body:'Fictional history item '+i});const state=await(await fetch('/api/company')).json();const task=state.data.tasks.find(t=>t.id===saved.task.id);await command('task.cancel',{id:task.id,expectedVersion:task.version});ids.push(task.id);}return ids;})()`);
@@ -546,16 +547,16 @@ try {
   await until(
     () =>
       evaluate(
-        "document.querySelectorAll('.co-work-board [aria-label=\"Done\"] .co-work-item').length===12",
+        "document.querySelectorAll('.co-work-board [aria-label=\"Declined\"] .co-work-item').length===12",
       ),
-    "Done initially shows the most recent twelve items",
+    "Declined initially shows the most recent twelve items",
   );
   assert.equal(
     await evaluate(
-      "document.querySelector('.co-work-board [aria-label=\"Done\"] .fe-count').textContent",
+      "document.querySelector('.co-work-board [aria-label=\"Declined\"] .fe-count').textContent",
     ),
     "14",
-    "Done count includes the revoked handoff and all saved history",
+    "Declined counts the revoked handoff and all canceled history",
   );
   assert.equal(
     await evaluate(
@@ -568,7 +569,7 @@ try {
   await until(
     () =>
       evaluate(
-        "document.querySelectorAll('.co-work-board [aria-label=\"Done\"] .co-work-item').length===14",
+        "document.querySelectorAll('.co-work-board [aria-label=\"Declined\"] .co-work-item').length===14",
       ),
     "earlier work revealed",
   );

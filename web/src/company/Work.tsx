@@ -77,7 +77,9 @@ export function WorkBoard({
   const nameOf = (id: string) => d.employees.find((e) => e.id === id)?.name ?? "Former employee";
   const work = tasks.filter((t) => t.kind !== "conversation");
   const now = useNow();
-  const [doneLimit, setDoneLimit] = useState(12);
+  // Finished sections show their latest twelve, newest first; the rest stay one click away, per section.
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const finished = (group: string) => group === "done" || group === "declined" || group === "stopped";
   return (
     <section className="co-work-board" aria-label="Work">
       <nav className="co-work-filters" aria-label="Work filter">
@@ -106,12 +108,11 @@ export function WorkBoard({
               ? group === "review"
               : (states as readonly string[]).includes(workState(snapshot, task)),
           );
-          const shown =
-            group === "done"
-              ? items.slice(-doneLimit).reverse()
-              : group === "next" || group === "review"
-                ? priorityItems(items, priority[group])
-                : items;
+          const shown = finished(group)
+            ? items.slice(-(limits[group] ?? 12)).reverse()
+            : group === "next" || group === "review"
+              ? priorityItems(items, priority[group])
+              : items;
           if (filter && !items.length && work.length)
             return (
               <p className="fe-cockpit-clear" key={label}>
@@ -149,8 +150,11 @@ export function WorkBoard({
                     </li>
                   ))}
                 </ul>
-                {group === "done" && shown.length < items.length && (
-                  <button className="co-work-older" onClick={() => setDoneLimit((limit) => limit + 12)}>
+                {finished(group) && shown.length < items.length && (
+                  <button
+                    className="co-work-older"
+                    onClick={() => setLimits({ ...limits, [group]: (limits[group] ?? 12) + 12 })}
+                  >
                     Show earlier work ({items.length - shown.length} more)
                   </button>
                 )}
