@@ -106,7 +106,7 @@ export function WorkspaceTools({
           {
             id: "employee-settings:" + e.id,
             group: "Team",
-            label: e.name + " · Role settings",
+            label: e.name + " · My role",
             words: "model schedule retire",
             employee: e,
             run: () => onEmployee(e, "settings"),

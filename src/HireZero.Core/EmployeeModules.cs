@@ -216,7 +216,13 @@ public sealed record EmployeeOnboarding(
     string Responsibility,
     OnboardingField[] Fields,
     string Boundaries
-);
+)
+{
+    // The name and job title the hiring form suggests, so a new employee reads as a person ("Chip · Growth marketer")
+    // rather than a department (docs/adr/0197). DefaultName stays the role's name where a person's would not fit.
+    public string? SuggestedName { get; init; }
+    public string? SuggestedTitle { get; init; }
+}
 
 public sealed record OnboardingField(string Id, string Help)
 {

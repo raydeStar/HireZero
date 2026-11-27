@@ -20,7 +20,12 @@ root.render(
   ) : (
     <SignInGate>
       {(session, onSignOut) => (
-        <CompanyWorkspace memberRole={session.role} onSignOut={onSignOut} canSignup={session.openSignup} />
+        <CompanyWorkspace
+          memberRole={session.role}
+          onSignOut={onSignOut}
+          canSignup={session.openSignup}
+          accountName={session.login}
+        />
       )}
     </SignInGate>
   ),

@@ -11,10 +11,11 @@ import {
   type ConversationAttachment,
 } from "./conversationAttachments";
 import { api } from "../lib/api";
-import { skillInput } from "../roles/company";
+import { roleIdentity, skillInput } from "../roles/company";
 import { EmployeeActions } from "./EmployeeActions";
 import type { Employee, Event, SealedPlan, Snapshot, ThreadDetail, Work } from "./api";
 import { PlanCard } from "./PlanCard";
+import { RoleArt } from "./RoleArt";
 import { ConversationJob } from "./ConversationJob";
 import { MeasuredJob } from "./MeasuredJob";
 import { ConnectCard } from "./ConnectCard";
@@ -650,7 +651,11 @@ export function CompanyConversation({
               {leading}
               {!leading && !messages.length && !tasks.length && (
                 <div className="fe-hello">
-                  <MessageSquareText size={24} />
+                  {!company && roleIdentity(employee?.roleId)?.Art ? (
+                    <RoleArt roleId={employee?.roleId} className="co-hello-art" />
+                  ) : (
+                    <MessageSquareText size={24} />
+                  )}
                   <h2>
                     {company
                       ? canWork

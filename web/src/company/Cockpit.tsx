@@ -45,6 +45,16 @@ export const workGroups = {
 } as const;
 const cancellable = ["queued", "blocked", "running"];
 
+// The state chip's tone: one color per kind of state, the label from taskState (docs/adr/0197).
+export function stateTone(state: string) {
+  if ((workGroups.review as readonly string[]).includes(state)) return "review";
+  if ((workGroups.progress as readonly string[]).includes(state)) return "progress";
+  if (state === "blocked") return "waiting";
+  if (state === "queued") return "queued";
+  if (state === "completed") return "ready";
+  return "stopped";
+}
+
 // A claimed task has not necessarily started: the sealed proposal still waits for the owner's starting bell.
 export function workState(snapshot: Snapshot, task: Work) {
   if (
@@ -247,6 +257,14 @@ export function Cockpit({
             ? need.detail
             : need.detail.replace(/\byour /g, "")
           : taskState(workState(snapshot, task!), canWork);
+    // Work's own state shows as a chip in its color (docs/adr/0197); a need keeps its sentence.
+    const tone = optional
+      ? "ready"
+      : task && !need
+        ? dependencies.length
+          ? "waiting"
+          : stateTone(workState(snapshot, task))
+        : undefined;
     const cancel = task && canWork && cancellable.includes(task.state) && group !== "review";
     const number = shortId(task ?? d.tasks.find((t) => t.id === need?.taskId));
     return (
@@ -297,8 +315,14 @@ export function Cockpit({
           <small>
             {number && <span className="co-short-id">{number}</span>}
             {entry.employeeId && `${nameOf(entry.employeeId)} · `}
-            {dependencies.length > 0 && <LockKeyhole size={11} aria-hidden="true" />}
-            {description}
+            {tone ? (
+              <span className={"co-state-chip co-state-" + tone}>
+                {dependencies.length > 0 && <LockKeyhole size={11} aria-hidden="true" />}
+                {description}
+              </span>
+            ) : (
+              description
+            )}
             {task && !need && when(task)}
           </small>
         </button>

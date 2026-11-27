@@ -1,6 +1,6 @@
 # 0197. The desk redesign
 
-Status: Proposed. Date: 2026-11-26. Builds on [ADR 0188](0188-employee-workspace-and-work-queue.md) and prepares
+Status: Accepted 2026-11-27, when the owner asked for every item to be built; see "Delivered" below. Date: 2026-11-26. Builds on [ADR 0188](0188-employee-workspace-and-work-queue.md) and prepares
 the screens for [ADR 0194](0194-one-approval-runs-a-sealed-plan.md).
 
 ## Context
@@ -125,3 +125,18 @@ leaves room for that but does not depend on it.
 - Employee names, illustrations and short IDs need small core and role changes: a display name and art key per
   employee, and a per-company task sequence. The core still knows no roles.
 - The mockup's sample data stays fictional and outside the repository. Fixtures used by checks are new and fictional.
+
+## Delivered
+
+All seven steps are built on the branch, with the review fixes and [ADR 0198](0198-the-role-words-and-scopes-a-plan.md).
+Where the build differs from the text above:
+
+- Illustrations belong to the role, not to each employee: every employee of a role shares its artwork. A per-employee
+  art key can follow if the owner wants employees of one role to look different.
+- Hiring suggests a person's name and job title per role (for example Chip, Growth marketer). The chat onboarding
+  still hires under the role's own name, as its tests and copy expect.
+- On a phone the team menu keeps its "Team" button rather than ☰; the queue is behind "Queue" and the hero comes first.
+- A brand-new company still starts in onboarding and goal start, which ask for a goal and website; the desk appears
+  once there is work or a plan.
+- The pages that load data already had loading and error states; the audit found none to add.
+

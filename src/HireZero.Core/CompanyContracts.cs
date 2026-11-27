@@ -85,8 +85,27 @@ public sealed record CompanyEmployee(
     [property: System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     )]
-        string? SuccessMeasure = null
-);
+        string? SuccessMeasure = null,
+    // The owner confirmed the employee's role (docs/adr/0197 "My role"): the digest of the exact responsibility, title
+    // and success measure they confirmed, and when. Any later change shows as changed since confirmed.
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )] string? RoleConfirmedDigest = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )]
+        DateTimeOffset? RoleConfirmedAt = null
+)
+{
+    // The role as the employee works to it: responsibility, then title and success measure when set.
+    public static string Scope(CompanyEmployee e) =>
+        e.Responsibility
+        + (e.RoleTitle is { } title ? "\nRole title: " + title : "")
+        + (e.SuccessMeasure is { } measure ? "\nSuccess measure: " + measure : "");
+
+    public bool RoleConfirmed =>
+        RoleConfirmedDigest is not null && RoleConfirmedDigest == ContentGuard.Digest(Scope(this));
+}
 
 public sealed record CompanyKnowledge(
     string Id,

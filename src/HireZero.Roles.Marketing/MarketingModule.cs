@@ -116,6 +116,11 @@ public sealed class MarketingModule : IEmployeeModule
                 ],
                 "Draft for internal owner review. Treat missing facts as unknown. Do not invent claims, publish, send outreach, or spend."
             )
+            {
+                // A person to hire, not a department (docs/adr/0197); the owner can change both.
+                SuggestedName = "Chip",
+                SuggestedTitle = "Growth marketer",
+            }
         )
         {
             Tools =

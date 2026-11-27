@@ -4,6 +4,7 @@ import { api, ApiError, company } from "../lib/api";
 import { command, reconcileCompanyOperation, UnconfirmedCompanyOperation, type Snapshot } from "./api";
 import "./documents.css";
 import { DocumentSourceReview, type DocumentOrigin, type DocumentImport } from "./DocumentSource";
+import { PageState } from "./PageState";
 
 type Document = {
   id: string;
@@ -647,7 +648,7 @@ export function Documents({ snapshot, role }: { snapshot: Snapshot; role?: strin
                 <button disabled={busy} onClick={() => void open(d.id)}>
                   <b>{d.title}</b>
                   <span>
-                    {d.state} · {audience(d)} · version {d.version}
+                    <PageState version={d.version} verified={d.state === "approved"} at={d.updatedAt} /> {audience(d)}
                   </span>
                 </button>
               </li>
@@ -659,7 +660,9 @@ export function Documents({ snapshot, role }: { snapshot: Snapshot; role?: strin
         <section className="co-document-review" aria-label="Review document">
           <h3>{selected.title}</h3>
           <p>
-            {selected.state} · version {selected.version} · {audience(selected)}
+            <PageState version={selected.version} verified={selected.state === "approved"} at={selected.updatedAt} />{" "}
+            {selected.state === "approved" ? "" : selected.state.replaceAll("_", " ") + " · "}
+            {audience(selected)}
           </p>
           <p>
             {selected.sourceName || "Pasted text"} · Saved {new Date(selected.updatedAt).toLocaleString()}

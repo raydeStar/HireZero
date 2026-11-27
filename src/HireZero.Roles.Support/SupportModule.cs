@@ -75,6 +75,11 @@ public sealed class SupportModule : IEmployeeModule
                 ],
                 "Draft for internal owner review. Treat missing facts as unknown. Never promise refunds, credits or dates the owner did not state. Never send replies."
             )
+            {
+                // A person to hire, not a department (docs/adr/0197); the owner can change both.
+                SuggestedName = "Juniper",
+                SuggestedTitle = "Support lead",
+            }
         )
         {
             Kpis =

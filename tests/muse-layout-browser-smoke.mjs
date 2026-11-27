@@ -556,20 +556,33 @@ try {
     () => evaluate("!!document.querySelector('.co-workspace.with-cockpit')"),
     ". shows the cockpit",
   );
-  // The theme switch cycles System, Light and Dark and sets the page's theme.
+  // The account menu (docs/adr/0197) holds the theme: System, Light and Dark set the page's theme.
+  await evaluate("document.querySelector('.co-account-button').click()");
+  await until(
+    () =>
+      evaluate(
+        "!!document.querySelector('button[aria-label=\"Theme: Light\"]')",
+      ),
+    "account menu opens",
+  );
   await evaluate(
-    "document.querySelector('button[aria-label^=\"Theme:\"]').click()",
+    "document.querySelector('button[aria-label=\"Theme: Light\"]').click()",
   );
   await until(
     () => evaluate("document.documentElement.dataset.theme==='light'"),
     "light theme",
   );
   await evaluate(
-    "document.querySelector('button[aria-label^=\"Theme:\"]').click()",
+    "document.querySelector('button[aria-label=\"Theme: Dark\"]').click()",
   );
   await until(
     () => evaluate("document.documentElement.dataset.theme==='dark'"),
     "dark theme",
+  );
+  await evaluate("document.querySelector('.co-account-button').click()");
+  await until(
+    () => evaluate("!document.querySelector('.co-account-panel')"),
+    "account menu closes",
   );
   await key("g");
   await key("h");

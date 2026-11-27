@@ -64,6 +64,11 @@ public sealed class CeoModule : IEmployeeModule
                 ],
                 "Propose plans for owner review. Do not self-approve work, hire, grant tools, raise budgets, publish, send, or spend."
             )
+            {
+                // A person to hire, not a department (docs/adr/0197); the owner can change both.
+                SuggestedName = "Morgan",
+                SuggestedTitle = "Strategy lead",
+            }
         )
         {
             Kpis =

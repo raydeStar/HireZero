@@ -14,6 +14,7 @@ import {
 } from "../lib/api";
 import { ShortcutHelp, useShortcuts } from "./Shortcuts";
 import { WorkspaceTools, type ToolPlace } from "./WorkspaceTools";
+import { AccountMenu } from "./AccountMenu";
 import { Modal } from "./Modal";
 import { BrandMark } from "../components/BrandMark";
 import { hireable, homeActions, homeCards, onboardingFlow, panels, type HomeCardProps } from "../roles/company";
@@ -42,9 +43,6 @@ import {
   Settings,
   UserPlus,
   LayoutDashboard,
-  Monitor,
-  Moon,
-  Sun,
   LogOut,
   Search,
 } from "lucide-react";
@@ -178,10 +176,16 @@ export function CompanyWorkspace({
   memberRole,
   onSignOut,
   canSignup,
-}: { memberRole?: string; onSignOut?: () => void; canSignup?: boolean } = {}) {
+  accountName,
+}: { memberRole?: string; onSignOut?: () => void; canSignup?: boolean; accountName?: string } = {}) {
   return (
     <MemberAccess role={memberRole}>
-      <CompanyWorkspaceContent memberRole={memberRole} onSignOut={onSignOut} canSignup={canSignup} />
+      <CompanyWorkspaceContent
+        memberRole={memberRole}
+        onSignOut={onSignOut}
+        canSignup={canSignup}
+        accountName={accountName}
+      />
     </MemberAccess>
   );
 }
@@ -190,10 +194,12 @@ function CompanyWorkspaceContent({
   memberRole,
   onSignOut,
   canSignup,
+  accountName,
 }: {
   memberRole?: string;
   onSignOut?: () => void;
   canSignup?: boolean;
+  accountName?: string;
 }) {
   const { canManage, canWork } = useMemberAccess();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null),
@@ -803,7 +809,7 @@ function CompanyWorkspaceContent({
                     Open chat with {e.name}
                   </button>
                   <button className="co-list" onClick={() => employeeDestination(e, "settings")}>
-                    Role settings
+                    My role
                   </button>
                 </>
               )}
@@ -1169,7 +1175,14 @@ function CompanyWorkspaceContent({
               <EmployeeMenu
                 employee={person}
                 active={
-                  route.employeePanel || (workTask ? undefined : mode === "chat" ? "chat" : (route.filter ?? "work"))
+                  route.employeePanel ||
+                  (workTask
+                    ? undefined
+                    : mode === "chat"
+                      ? "chat"
+                      : route.filter === "progress" || route.filter === "declined"
+                        ? "work"
+                        : (route.filter ?? "work"))
                 }
                 hidden={!!menuFolded[person.id]}
                 onNavigate={(destination) => employeeDestination(person, destination)}
@@ -1194,15 +1207,14 @@ function CompanyWorkspaceContent({
               {d.employees.length ? "Hire an employee" : "Hire your first employee"}
             </button>
           )}
-          <button
-            className="co-sidebar-action"
-            aria-label={"Theme: " + theme}
-            title="Theme: System, Light or Dark"
-            onClick={() => setTheme(theme === "system" ? "light" : theme === "light" ? "dark" : "system")}
-          >
-            {theme === "light" ? <Sun size={15} /> : theme === "dark" ? <Moon size={15} /> : <Monitor size={15} />}
-            Theme: {theme[0].toUpperCase() + theme.slice(1)}
-          </button>
+          <AccountMenu
+            login={accountName}
+            role={memberRole}
+            theme={theme}
+            onTheme={setTheme}
+            onShortcuts={() => setHelp(true)}
+            onSignOut={onSignOut}
+          />
         </div>
       </aside>
       <main className={"co-main fe-main" + (chat ? " co-chat-main" : "")}>
@@ -1271,7 +1283,7 @@ function CompanyWorkspaceContent({
             <button
               className="fe-icon-button co-employee-settings"
               aria-label={"Settings for " + employee.name}
-              title="Role settings"
+              title="My role"
               onClick={() => employeeDestination(employee, "settings")}
             >
               <Settings size={17} />

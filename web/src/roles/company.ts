@@ -47,7 +47,13 @@ export type OnboardingProps = {
 };
 // How an employee of this role looks (docs/adr/0197): a hue for the avatar and accents, and a small glyph. Presentation
 // only, so it needs no manifest slot.
-export type RoleIdentity = { hue: number; Glyph: ComponentType<{ size?: number; strokeWidth?: number }> };
+// How an employee of this role looks (docs/adr/0197): a hue, a small glyph for avatars, and an original illustration
+// for larger places such as the desk's lead card.
+export type RoleIdentity = {
+  hue: number;
+  Glyph: ComponentType<{ size?: number; strokeWidth?: number }>;
+  Art?: ComponentType;
+};
 export type CompanyRoleUi = {
   identity?: RoleIdentity;
   // Shown with the "concierge" UI slot: onboarding for a company with no team yet.

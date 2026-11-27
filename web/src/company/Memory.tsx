@@ -4,6 +4,7 @@ import { api, company } from "../lib/api";
 import { command, reconcileCompanyOperation, UnconfirmedCompanyOperation, type Snapshot, type Work } from "./api";
 import "./memory.css";
 import { MemoryAnalysis } from "./MemoryAnalysis";
+import { PageState } from "./PageState";
 
 type Definition = {
   kind: string;
@@ -833,6 +834,7 @@ export function Memory({
             <button aria-pressed={selected === memory.id} disabled={busy} onClick={() => choose(memory.id)}>
               <strong>{memory.definition.title}</strong>
               <span>
+                <PageState version={memory.version} verified={usable} at={memory.approvedAt} />{" "}
                 {kindLabel(memory.definition.kind)} ·{" "}
                 {usable ? "Current" : memory.state === "approved" ? "Needs review" : stateLabel(memory.state)} ·{" "}
                 {audience(memory.definition)}
@@ -845,8 +847,8 @@ export function Memory({
         <article className="co-memory-review" aria-label="Memory review">
           <h3>{record.definition.title}</h3>
           <p>
-            {kindLabel(record.definition.kind)} · version {record.version} · {audience(record.definition)} ·{" "}
-            {stateLabel(record.state)}
+            <PageState version={record.version} verified={!!chosen.usable} at={record.approvedAt} />{" "}
+            {kindLabel(record.definition.kind)} · {audience(record.definition)} · {stateLabel(record.state)}
           </p>
           {chosen.exclusion && record.state !== "draft" && (
             <p role="status" className="co-error">

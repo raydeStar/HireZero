@@ -1,4 +1,5 @@
 import { Megaphone } from "lucide-react";
+import { MarketingArt } from "./art";
 import type { CompanyRoleUi } from "../company";
 import { EmployeeBrief, marketingFields } from "./EmployeeBrief";
 import { marketingBusinessSetup, marketingRecommendation } from "./businessSetup";
@@ -14,7 +15,7 @@ import {
 import { morningChecks } from "./morning";
 
 export const companyUi: CompanyRoleUi = {
-  identity: { hue: 262, Glyph: Megaphone },
+  identity: { hue: 262, Glyph: Megaphone, Art: MarketingArt },
   draftChecks: {
     "marketing-starter-plan": starterPlanChecks,
     "marketing-goal-ladder": ladderChecks,

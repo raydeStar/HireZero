@@ -3,7 +3,15 @@ import { useState } from "react";
 import type { Event, Snapshot, Work } from "./api";
 import { ConversationJob } from "./ConversationJob";
 import { WorkTrail } from "./WorkTrail";
-import { needsSeparateReview, waitingDependencies, workGroups, workRequestLine, workState, workTitle } from "./Cockpit";
+import {
+  needsSeparateReview,
+  stateTone,
+  waitingDependencies,
+  workGroups,
+  workRequestLine,
+  workState,
+  workTitle,
+} from "./Cockpit";
 import { priorityItems, type WorkFilter, type WorkPriority } from "./workPriority";
 import { shortId, taskState } from "./labels";
 import { ago, useNow } from "./time";
@@ -26,27 +34,23 @@ const panelLabels: Record<WorkPanel, string> = {
   history: "History",
 };
 
-// The state chip's tone: one color per kind of state, the label from taskState.
-export function stateTone(state: string) {
-  if ((workGroups.review as readonly string[]).includes(state)) return "review";
-  if ((workGroups.progress as readonly string[]).includes(state)) return "progress";
-  if (state === "blocked") return "waiting";
-  if (state === "queued") return "queued";
-  if (state === "completed") return "ready";
-  return "stopped";
-}
 const tokens = (value: number) => new Intl.NumberFormat(undefined, { notation: "compact" }).format(value);
 export function readWorkPanel(value: string | null) {
   return taskPanels.find((panel) => value === panel);
 }
 
+// The Work list's sections, and the filters over them (docs/adr/0197): All, Needs review, In progress, Up next,
+// Ready and Declined. "done" keeps its name in links and means Ready; stopped and replaced work shows under All.
 const sections = [
   ["review", "Needs review", workGroups.review],
   ["progress", "In progress", workGroups.progress],
   ["next", "Up next", workGroups.next],
-  ["done", "Results", workGroups.done],
+  ["done", "Ready", ["completed"]],
+  ["declined", "Declined", ["cancelled", "canceled", "withheld"]],
+  ["stopped", "Stopped", ["failed"]],
   ["replaced", "Replaced", ["superseded"]],
 ] as const;
+const filters = [undefined, "review", "progress", "next", "done", "declined"] as const;
 
 // The Work board (docs/adr/0040-the-muse-layout.md): a conversation's work by what it needs next.
 export function WorkBoard({
@@ -77,13 +81,13 @@ export function WorkBoard({
   return (
     <section className="co-work-board" aria-label="Work">
       <nav className="co-work-filters" aria-label="Work filter">
-        {[undefined, "review", "next", "done"].map((option) => (
+        {filters.map((option) => (
           <button
             key={option ?? "all"}
             aria-current={filter === option ? "page" : undefined}
             onClick={() => onFilter(option as WorkFilter | undefined)}
           >
-            {sections.find(([key]) => key === option)?.[1] ?? "All work"}
+            {option ? sections.find(([key]) => key === option)?.[1] : "All"}
           </button>
         ))}
       </nav>

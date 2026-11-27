@@ -43,11 +43,11 @@ function fresh(
   const setup = businessSetup(snapshot, role);
   return {
     role,
-    name: defaults?.name || "",
+    name: defaults?.suggestedName || defaults?.name || "",
     departmentId: "new",
     departmentName: defaults?.department || "",
     responsibility: setup?.responsibility || defaults?.responsibility || "",
-    roleTitle: module?.name ?? "",
+    roleTitle: defaults?.suggestedTitle || module?.name || "",
     successMeasure: module?.kpis?.[0]?.name ?? "",
     employeeId: "",
     values: setup?.values || {},

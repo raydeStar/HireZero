@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import type { Employee, Event, SealedPlan, Snapshot, Work } from "./api";
 import { latestStep, taskStateNote } from "./TaskStateNote";
 import { PlanCard } from "./PlanCard";
+import { RoleArt } from "./RoleArt";
 import { workGroups, workState, workTitle, type Need } from "./Cockpit";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { shortId } from "./labels";
@@ -183,6 +184,7 @@ export function MorningBrief({
             <PlanCard key={heroPlan.id} hero snapshot={snapshot} plan={heroPlan} busy={acting} run={run} />
           ) : hero ? (
             <article className="co-hero" aria-label="Most important now">
+              <RoleArt roleId={heroEmployee.roleId} className="co-hero-art" />
               <div className="co-hero-who">
                 <EmployeeAvatar name={heroEmployee.name} roleId={heroEmployee.roleId} />
                 <span>

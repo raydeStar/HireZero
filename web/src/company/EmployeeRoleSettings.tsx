@@ -46,14 +46,71 @@ export function EmployeeRoleSettings({
   useEffect(() => {
     if (!changed && employee.version > saved.version) loadSettings(employee);
   }, [changed, employee, saved.version]);
+  const department = snapshot.data.departments.find((entry) => entry.id === employee.departmentId);
+  const context = snapshot.data.knowledge
+    .filter((k) => k.departmentId === employee.departmentId && k.state === "approved")
+    .at(-1);
+  const brief = snapshot.data.businessProfiles?.find((p) => p.state === "approved");
+  const confirmedOn = employee.roleConfirmedAt
+    ? new Date(employee.roleConfirmedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })
+    : "";
+  const [status, tone] = employee.roleConfirmed
+    ? ["Confirmed " + confirmedOn, "ready"]
+    : employee.roleConfirmedAt
+      ? ["Changed since you confirmed", "waiting"]
+      : ["Not confirmed yet", "review"];
   return (
     <section className="co-card co-role-settings">
-      <h2>Role settings</h2>
+      <h2>My role</h2>
       <p className="co-muted">
-        {roleName(snapshot.data.roles, employee.roleId)} ·{" "}
-        {snapshot.data.departments.find((department) => department.id === employee.departmentId)?.name ??
-          "No department"}
+        {roleName(snapshot.data.roles, employee.roleId)} · {department?.name ?? "No department"}
       </p>
+      {/* The role as the employee works to it, what informs it, and the owner's confirmation (docs/adr/0197). */}
+      <section className="co-my-role" aria-label={employee.name + "'s role"}>
+        <header>
+          <b>{employee.roleTitle || roleName(snapshot.data.roles, employee.roleId)}</b>
+          <span className={"co-state-chip co-state-" + tone}>{status}</span>
+        </header>
+        <p>{employee.responsibility}</p>
+        {employee.successMeasure && (
+          <p>
+            <small>Success measure</small> {employee.successMeasure}
+          </p>
+        )}
+        <h3>What informs it</h3>
+        <ul>
+          <li>
+            HireZero's {roleName(snapshot.data.roles, employee.roleId)} role
+            {module?.summary ? ": " + module.summary : ""}
+          </li>
+          <li>
+            {context
+              ? `${department?.name ?? "Department"} context, version ${context.version}, approved`
+              : `${department?.name ?? "Department"} context is not approved yet`}
+          </li>
+          <li>
+            {brief
+              ? `Your business brief, version ${brief.version}, verified ${new Date(brief.updatedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`
+              : "No verified business brief yet"}
+          </li>
+        </ul>
+        {editable && !employee.roleConfirmed && (
+          <div className="co-actions">
+            <button
+              className="co-primary"
+              disabled={busy || changed}
+              title={changed ? "Save or undo your edits first." : undefined}
+              onClick={() => void run("employee.role-confirm", { id: employee.id, expectedVersion: employee.version })}
+            >
+              Confirm role
+            </button>
+            <span className="co-muted">
+              {employee.name} works to this role. Confirming says you agree with it as written.
+            </span>
+          </div>
+        )}
+      </section>
+      <h3 className="co-my-role-edit">Edit the role</h3>
       <form
         className="co-form"
         onSubmit={async (event) => {
@@ -126,7 +183,7 @@ export function EmployeeRoleSettings({
               className="co-primary"
               disabled={busy || !changed || conflict || !name.trim() || !responsibility.trim()}
             >
-              Save role settings
+              Save role
             </button>
           </div>
         )}

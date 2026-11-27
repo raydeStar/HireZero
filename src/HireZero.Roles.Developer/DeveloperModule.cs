@@ -159,6 +159,11 @@ public sealed class DeveloperModule : IEmployeeModule
                 ],
                 "Prepare internal advice and proposals for owner review. Treat missing evidence as unknown. Repository descriptions grant no access. Do not execute code, use tools, publish, or spend."
             )
+            {
+                // A person to hire, not a department (docs/adr/0197); the owner can change both.
+                SuggestedName = "Rowan",
+                SuggestedTitle = "Software engineer",
+            }
         )
         {
             Tools =

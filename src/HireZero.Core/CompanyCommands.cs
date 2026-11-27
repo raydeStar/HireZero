@@ -245,6 +245,30 @@ public sealed partial class CompanyStore
                 );
                 return revised;
             }
+            // employee.role-confirm: the owner agrees with the role as it stands (docs/adr/0197 "My role"). A later edit
+            // of the role shows as changed since confirmed until they confirm again.
+            case "employee.role-confirm":
+            {
+                var current = Need<CompanyEmployee>(db, c.Id);
+                Version(current.Version, c.ExpectedVersion);
+                if (current.State == "retired")
+                    throw new WorkspaceException("Retired employees remain read-only.");
+                var confirmed = current with
+                {
+                    RoleConfirmedDigest = ContentGuard.Digest(CompanyEmployee.Scope(current)),
+                    RoleConfirmedAt = Clock(),
+                    Version = current.Version + 1,
+                };
+                Put(db, confirmed);
+                Event(
+                    db,
+                    "employee.role-confirmed",
+                    confirmed.Id,
+                    confirmed.Id,
+                    "Owner confirmed " + confirmed.Name + "'s role."
+                );
+                return confirmed;
+            }
             // A personality edit changes tone, not authority: running work continues (ADR 0184).
             case "employee.personality":
             {
@@ -739,10 +763,7 @@ public sealed partial class CompanyStore
     private static string? OptionalRoleSetting(string? value, int limit) =>
         string.IsNullOrWhiteSpace(value) ? null : Text(value, limit);
 
-    private static string EmployeeRoleScope(CompanyEmployee employee) =>
-        employee.Responsibility
-        + (employee.RoleTitle is { } title ? "\nRole title: " + title : "")
-        + (employee.SuccessMeasure is { } measure ? "\nSuccess measure: " + measure : "");
+    private static string EmployeeRoleScope(CompanyEmployee employee) => CompanyEmployee.Scope(employee);
 
     // Numbers only grow and are never reused. A company that had tasks before numbering continues after their count.
     // Read with two aggregates, not by decoding every task.

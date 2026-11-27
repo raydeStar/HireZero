@@ -1,10 +1,12 @@
 export type PriorityGroup = "next" | "review";
-export type WorkFilter = PriorityGroup | "done";
+export type WorkFilter = PriorityGroup | "progress" | "done" | "declined";
 export type WorkPriority = Partial<Record<PriorityGroup, string[]>>;
 export type PriorityItem = { id: string; employeeId?: string };
 
 export function readWorkFilter(value: string | null): WorkFilter | undefined {
-  return value === "review" || value === "next" || value === "done" ? value : undefined;
+  return value === "review" || value === "next" || value === "progress" || value === "done" || value === "declined"
+    ? value
+    : undefined;
 }
 
 // Saved positions win, followed by arrivals in the order provided by the workspace.

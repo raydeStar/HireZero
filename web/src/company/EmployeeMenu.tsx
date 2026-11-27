@@ -17,7 +17,7 @@ import { useWorkspacePreference } from "./workspacePreferences";
 const destinations = {
   work: { label: "My work", icon: ClipboardList, pinned: true },
   dashboard: { label: "Dashboard", icon: LayoutDashboard, pinned: true },
-  settings: { label: "Role settings", icon: Settings, pinned: true },
+  settings: { label: "My role", icon: Settings, pinned: true },
   review: { label: "Needs review", icon: ClipboardList, pinned: false },
   next: { label: "Up next", icon: ListOrdered, pinned: false },
   done: { label: "Results", icon: Check, pinned: false },

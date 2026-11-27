@@ -14,6 +14,9 @@ export type Employee = {
   version: number;
   // The owner's edit of their personality; null or missing uses the role's soul (docs/adr/0184).
   personality?: string | null;
+  // The owner confirmed this exact role (docs/adr/0197 "My role"); false again once the role changes.
+  roleConfirmed?: boolean;
+  roleConfirmedAt?: string | null;
 };
 export type Department = { id: string; name: string; guide: string | null; knowledge: string | null; version: number };
 export type Knowledge = {
@@ -235,6 +238,9 @@ export type Event = {
 export type RoleOnboarding = {
   department: string;
   name: string;
+  // A person's name and job title to suggest at hiring (docs/adr/0197), such as Chip and Growth marketer.
+  suggestedName?: string | null;
+  suggestedTitle?: string | null;
   responsibility: string;
   help: Record<string, string>;
   // Fields that may be left blank when department context is saved.

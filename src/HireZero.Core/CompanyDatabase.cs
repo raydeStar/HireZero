@@ -537,6 +537,8 @@ public sealed partial class CompanyStore
                             {
                                 department = o.Department,
                                 name = o.DefaultName,
+                                suggestedName = o.SuggestedName,
+                                suggestedTitle = o.SuggestedTitle,
                                 responsibility = o.Responsibility,
                                 help = o.Fields.ToDictionary(f => f.Id, f => f.Help),
                                 optional = o.Fields.Where(f => f.Optional).Select(f => f.Id),

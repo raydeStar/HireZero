@@ -1103,3 +1103,260 @@
 .co-workspace .co-plan-hero h3 {
   font-size: 22px;
 }
+
+/* Role illustrations (docs/adr/0197): original artwork in the role's hue. */
+.co-role-art {
+  display: block;
+  line-height: 0;
+}
+.co-role-art svg {
+  width: 100%;
+  height: auto;
+}
+.co-role-art .art-soft {
+  fill: hsl(var(--hz-hue) 70% 92%);
+}
+.co-role-art .art-mid {
+  fill: hsl(var(--hz-hue) 55% 78%);
+}
+.co-role-art .art-strong {
+  fill: hsl(var(--hz-hue) 48% 46%);
+}
+.co-role-art .art-line,
+.co-role-art .art-check {
+  fill: none;
+  stroke: hsl(var(--hz-hue) 48% 46%);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.co-role-art .art-check {
+  stroke: #ffffff;
+}
+:root[data-theme="dark"] .co-role-art .art-soft {
+  fill: hsl(var(--hz-hue) 28% 22%);
+}
+:root[data-theme="dark"] .co-role-art .art-mid {
+  fill: hsl(var(--hz-hue) 32% 34%);
+}
+:root[data-theme="dark"] .co-role-art .art-strong {
+  fill: hsl(var(--hz-hue) 60% 72%);
+}
+:root[data-theme="dark"] .co-role-art .art-line {
+  stroke: hsl(var(--hz-hue) 60% 72%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .co-role-art .art-soft {
+    fill: hsl(var(--hz-hue) 28% 22%);
+  }
+  :root:not([data-theme="light"]) .co-role-art .art-mid {
+    fill: hsl(var(--hz-hue) 32% 34%);
+  }
+  :root:not([data-theme="light"]) .co-role-art .art-strong {
+    fill: hsl(var(--hz-hue) 60% 72%);
+  }
+  :root:not([data-theme="light"]) .co-role-art .art-line {
+    stroke: hsl(var(--hz-hue) 60% 72%);
+  }
+}
+/* On the deep lead card the art is a quiet light-on-dark mark at the right. */
+.co-workspace .co-hero {
+  position: relative;
+  overflow: hidden;
+}
+.co-workspace .co-hero > :not(.co-hero-art) {
+  position: relative;
+}
+.co-workspace .co-hero .co-hero-art {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  width: min(42%, 220px);
+  opacity: 0.32;
+  pointer-events: none;
+}
+.co-workspace .co-hero .co-hero-art .art-soft,
+.co-workspace .co-hero .co-hero-art .art-mid {
+  fill: rgba(255, 255, 255, 0.35);
+}
+.co-workspace .co-hero .co-hero-art .art-strong {
+  fill: #ffffff;
+}
+.co-workspace .co-hero .co-hero-art .art-line {
+  stroke: #ffffff;
+}
+.co-workspace .co-hero .co-hero-art .art-check {
+  stroke: var(--hz-hero-1);
+}
+.co-workspace .fe-hello .co-hello-art {
+  width: 180px;
+  margin: 0 auto 6px;
+}
+@media (max-width: 760px) {
+  .co-workspace .co-hero .co-hero-art {
+    display: none;
+  }
+}
+
+/* My role (docs/adr/0197): the role as the employee works to it, what informs it, and the owner's confirmation. */
+.co-workspace .co-my-role {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--fe-line);
+  border-radius: 12px;
+  background: var(--fe-surface-2);
+}
+.co-workspace .co-my-role > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.co-workspace .co-my-role > header b {
+  font-family: var(--hz-serif);
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--hz-title);
+}
+.co-workspace .co-my-role p {
+  margin: 0;
+}
+.co-workspace .co-my-role small {
+  color: var(--fe-fg-3);
+  margin-inline-end: 6px;
+}
+.co-workspace .co-my-role h3,
+.co-workspace .co-my-role-edit {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fe-fg-3);
+}
+.co-workspace .co-my-role ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  color: var(--fe-fg-2);
+  font-size: 0.9rem;
+}
+.co-workspace .co-my-role .co-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+.co-workspace .co-page-state {
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+}
+
+/* The account menu at the foot of the team list (docs/adr/0197). */
+.co-workspace .co-account {
+  position: relative;
+}
+.co-workspace .co-account-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fe-fg-2);
+  text-align: start;
+}
+.co-workspace .co-account-button:hover,
+.co-workspace .co-account-button[aria-expanded="true"] {
+  background: var(--fe-hover);
+}
+.co-account-initial {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--hz-selected);
+  color: var(--hz-selected-fg);
+  font-weight: 650;
+  font-size: 0.8rem;
+}
+.co-account-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.25;
+}
+.co-account-text small {
+  color: var(--fe-fg-3);
+}
+.co-workspace .co-account-panel {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--fe-line);
+  border-radius: 12px;
+  background: var(--fe-surface);
+  box-shadow: var(--fe-shadow-lg);
+}
+.co-account-who {
+  display: grid;
+  margin: 0 0 2px;
+  padding: 0 4px;
+}
+.co-account-who small {
+  color: var(--fe-fg-3);
+  overflow-wrap: anywhere;
+}
+.co-workspace .co-account-theme {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--fe-surface-2);
+}
+.co-workspace .co-account-theme button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fe-fg-3);
+  font-size: 0.78rem;
+}
+.co-workspace .co-account-theme button[aria-pressed="true"] {
+  background: var(--fe-surface);
+  color: var(--fe-fg);
+  box-shadow: var(--fe-shadow);
+}
+.co-workspace .co-account-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fe-fg-2);
+  text-align: start;
+}
+.co-workspace .co-account-item:hover {
+  background: var(--fe-hover);
+}

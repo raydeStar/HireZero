@@ -17,6 +17,7 @@ import { BusinessLookup } from "./BusinessLookup";
 import { BusinessFreshness } from "./BusinessFreshness";
 import { BusinessFieldEvidence, BusinessHistory } from "./BusinessHistory";
 import { TeamRecommendations } from "./TeamRecommendations";
+import { PageState } from "./PageState";
 
 const labels: Record<string, string> = {
   business: "What the business does",
@@ -619,6 +620,13 @@ export function BusinessBrief({
                 ? "Approved business brief"
                 : "Review your business brief"}
             </h3>
+            {profile && (
+              <PageState
+                version={profile.version}
+                verified={profile.state === "approved"}
+                at={profile.state === "approved" ? profile.updatedAt : null}
+              />
+            )}
             <p>
               {editingProfile
                 ? "Use your own facts, or attach an exact quote for a sourced claim. Ideas remain hypotheses. Saving a draft does not make it available to employees."
