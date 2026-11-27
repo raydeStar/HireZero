@@ -14,6 +14,7 @@ import { foldAll } from "./Fold";
 import { leadEmployee, TeamNote } from "./TeamNote";
 import { startedWork } from "./GoalStart";
 import { CatchUp, catchUpNews, useLastSeen } from "./CatchUp";
+import { MorningBrief } from "./MorningBrief";
 
 // The conversation the desk opens: the employee's private thread with the most recent hands-on work (a goal's
 // thread, say), else their first private conversation. Scheduled rounds lead through their own card instead.
@@ -57,6 +58,7 @@ export function Desk({
   onRememberResult,
   onRepeatWork,
   onOpenSetup,
+  onDashboard,
 }: {
   snapshot: Snapshot;
   events: Event[];
@@ -77,6 +79,7 @@ export function Desk({
   onRememberResult?: (artifactId: string) => void;
   onRepeatWork?: (taskId: string) => void;
   onOpenSetup: () => void;
+  onDashboard: () => void;
 }) {
   const { canWork } = useMemberAccess();
   const d = snapshot.data;
@@ -188,6 +191,23 @@ export function Desk({
           <LayoutDashboard size={15} aria-hidden="true" /> <span className="co-desk-label">Overview</span>
         </button>
       </header>
+      <MorningBrief
+        snapshot={snapshot}
+        needs={attention}
+        lead={employee}
+        onOpenNeed={onOpenNeed}
+        onOpenWork={onOpenWork}
+        onDashboard={onDashboard}
+        onAsk={(person) => {
+          if (person.id !== employee.id) {
+            setWho(person.id);
+            setChosen(undefined);
+          }
+          requestAnimationFrame(() =>
+            root.current?.querySelector<HTMLTextAreaElement>(".fe-composer textarea")?.focus(),
+          );
+        }}
+      />
       {loadError && (
         <p className="co-error" role="status">
           This conversation could not refresh. {loadError} Your saved work is kept.

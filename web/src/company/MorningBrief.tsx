@@ -1,0 +1,184 @@
+import { ChevronDown, ChevronUp } from "lucide-react";
+import type { Employee, Snapshot, Work } from "./api";
+import { workGroups, workState, workTitle, type Need } from "./Cockpit";
+import { EmployeeAvatar } from "./EmployeeAvatar";
+import { shortId } from "./labels";
+import { ago, useNow } from "./time";
+import { useWorkspacePreference } from "./workspacePreferences";
+
+const day = 24 * 60 * 60_000;
+
+function greeting(now: number) {
+  const hour = new Date(now).getHours();
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// The latest weekly number per measure across the team, with the week before for comparison.
+export function scorecard(snapshot: Snapshot) {
+  const live = new Set(snapshot.data.employees.filter((e) => e.state !== "retired").map((e) => e.id));
+  const byMeasure = new Map<string, { name: string; week: string; value: number; previous?: number }>();
+  const readings = (snapshot.data.readings ?? [])
+    .filter((reading) => live.has(reading.employeeId))
+    .sort((a, b) => a.week.localeCompare(b.week));
+  for (const reading of readings)
+    for (const item of reading.values) {
+      const key = item.name.toLowerCase();
+      const known = byMeasure.get(key);
+      byMeasure.set(key, {
+        name: item.name,
+        week: reading.week,
+        value: item.value,
+        previous: known && known.week !== reading.week ? known.value : known?.previous,
+      });
+    }
+  return [...byMeasure.values()];
+}
+
+// What finished or was decided in the last day: results and decisions, not the queue again.
+export function doneSince(snapshot: Snapshot, now: number) {
+  const times = snapshot.data.taskTimes ?? {};
+  return snapshot.data.tasks
+    .filter((t) => (t.kind ?? "work") === "work" && ["completed", "cancelled", "canceled"].includes(t.state))
+    .map((t) => ({ task: t, at: times[t.id]?.updated }))
+    .filter((item) => item.at && now - Date.parse(item.at) < day)
+    .sort((a, b) => Date.parse(b.at!) - Date.parse(a.at!));
+}
+
+// The morning desk (docs/adr/0197, step 3): the employee speaks first. A greeting and one summary line, a hero card
+// for the decision that matters most, the company scorecard and what was done since yesterday. The conversation
+// stays below it; the brief folds away and stays folded in this browser.
+export function MorningBrief({
+  snapshot,
+  needs,
+  lead,
+  onOpenNeed,
+  onOpenWork,
+  onAsk,
+  onDashboard,
+}: {
+  snapshot: Snapshot;
+  needs: Need[];
+  lead: Employee;
+  onOpenNeed: (need: Need) => void;
+  onOpenWork: (task: Work) => void;
+  onAsk: (employee: Employee) => void;
+  onDashboard: () => void;
+}) {
+  const now = useNow(60_000);
+  const [folded, setFolded] = useWorkspacePreference("morning-brief-folded", false);
+  const d = snapshot.data;
+  const hero = needs[0];
+  const heroEmployee = d.employees.find((e) => e.id === hero?.employeeId) ?? lead;
+  const heroTask = hero?.taskId ? d.tasks.find((t) => t.id === hero.taskId) : undefined;
+  const working = d.tasks.filter((t) =>
+    (workGroups.progress as readonly string[]).includes(workState(snapshot, t)),
+  ).length;
+  const done = doneSince(snapshot, now);
+  const numbers = scorecard(snapshot).slice(0, 4);
+  const summary = [
+    needs.length ? count(needs.length, "decision waits for you", "decisions wait for you") : "Nothing waits for you",
+    working ? count(working, "task in progress", "tasks in progress") : "",
+    done.length ? count(done.length, "done since yesterday", "done since yesterday") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <section className={"co-morning" + (folded ? " co-morning-folded" : "")} aria-label="Today">
+      <header className="co-morning-head">
+        <div>
+          <h2>{greeting(now)}.</h2>
+          <p>{summary}.</p>
+        </div>
+        <button
+          className="co-ghost"
+          aria-expanded={!folded}
+          onClick={() => setFolded(!folded)}
+          title={folded ? "Show today’s brief" : "Hide today’s brief"}
+        >
+          {folded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronUp size={15} aria-hidden="true" />}
+          <span className="co-toolbar-text">{folded ? "Show" : "Hide"}</span>
+        </button>
+      </header>
+      {!folded && (
+        <div className="co-morning-body">
+          <article className={"co-hero" + (hero ? "" : " co-hero-quiet")} aria-label="Most important now">
+            <div className="co-hero-who">
+              <EmployeeAvatar name={heroEmployee.name} roleId={heroEmployee.roleId} />
+              <span>
+                {heroEmployee.name}
+                {heroTask && shortId(heroTask) && <span className="co-short-id">{shortId(heroTask)}</span>}
+              </span>
+            </div>
+            <h3>{hero ? hero.title : "Nothing needs your decision right now."}</h3>
+            <p>
+              {hero
+                ? hero.detail
+                : working
+                  ? `Your team is working on ${count(working, "task", "tasks")}. New proposals will appear here.`
+                  : `Ask ${heroEmployee.name} for something, or start a shift.`}
+            </p>
+            <div className="co-actions">
+              {hero && (
+                <button className="co-primary" onClick={() => onOpenNeed(hero)}>
+                  Review
+                </button>
+              )}
+              <button onClick={() => onAsk(heroEmployee)}>Ask {heroEmployee.name}</button>
+            </div>
+          </article>
+          <div className="co-morning-side">
+            <section className="co-morning-panel" aria-label="Scorecard">
+              <h3>
+                Scorecard
+                <button className="co-link" onClick={onDashboard}>
+                  Dashboard
+                </button>
+              </h3>
+              {numbers.length ? (
+                <ul className="co-scorecard">
+                  {numbers.map((item) => {
+                    const change = item.previous === undefined ? undefined : item.value - item.previous;
+                    return (
+                      <li key={item.name}>
+                        <small>{item.name}</small>
+                        <b>{item.value.toLocaleString()}</b>
+                        {change !== undefined && change !== 0 && (
+                          <span className={change > 0 ? "co-up" : "co-down"}>
+                            {change > 0 ? "▲" : "▼"} {Math.abs(change).toLocaleString()} vs last week
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="co-muted">No weekly numbers recorded yet.</p>
+              )}
+            </section>
+            <section className="co-morning-panel" aria-label="Done since yesterday">
+              <h3>Done since yesterday</h3>
+              {done.length ? (
+                <ul className="co-done-list">
+                  {done.slice(0, 4).map(({ task, at }) => (
+                    <li key={task.id}>
+                      <button onClick={() => onOpenWork(task)}>
+                        <span>{workTitle(snapshot, task)}</span>
+                        <small>
+                          {task.state === "completed" ? "Done" : "Declined"} · {ago(at, now)}
+                        </small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="co-muted">Nothing finished in the last day.</p>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

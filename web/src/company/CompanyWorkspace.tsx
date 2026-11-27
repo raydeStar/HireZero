@@ -1349,6 +1349,7 @@ function CompanyWorkspaceContent({
               onRememberResult={rememberResult}
               onRepeatWork={repeatWork}
               onOpenSetup={() => openHub("integrations")}
+              onDashboard={() => setTab("dashboard")}
             />
           )}
           {onboard && Onboard && (
