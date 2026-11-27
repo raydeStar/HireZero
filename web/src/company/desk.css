@@ -572,3 +572,128 @@
     font-size: 21px;
   }
 }
+
+/* Step 4 (docs/adr/0197): Workspace tools. A search box in the top bar and a Ctrl+K panel that reaches every
+   screen, with people and work found by typing. */
+.co-workspace .co-tools-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 190px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--fe-line);
+  border-radius: 9px;
+  background: var(--fe-surface-2);
+  color: var(--fe-fg-3);
+  font-weight: 450;
+}
+.co-workspace .co-tools-button:hover {
+  border-color: var(--fe-line-2);
+  background: var(--fe-surface);
+  color: var(--fe-fg);
+}
+.co-workspace .co-tools-button kbd {
+  margin-inline-start: auto;
+}
+.co-workspace kbd {
+  padding: 0 5px;
+  border: 1px solid var(--fe-line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--fe-surface);
+  color: var(--fe-fg-3);
+  font: 600 0.7rem/1.5 var(--fe-font);
+}
+.co-workspace .co-tools-layer {
+  align-items: flex-start;
+  padding-top: min(14vh, 120px);
+}
+.co-workspace .co-dialog.co-tools {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 94vw);
+  max-height: min(70vh, 620px);
+  padding: 0;
+  overflow: hidden;
+}
+.co-tools > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--fe-line);
+  color: var(--fe-fg-3);
+}
+.co-workspace .co-dialog.co-tools > header input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--fe-fg);
+  font-size: 1rem;
+}
+.co-tools-list {
+  overflow-y: auto;
+  padding: 6px 8px 10px;
+}
+.co-tools-list h3 {
+  margin: 10px 8px 4px;
+  font-size: 0.72rem;
+  font-weight: 640;
+  letter-spacing: 0.02em;
+  color: var(--fe-fg-4);
+  text-transform: uppercase;
+}
+.co-tools-list > .co-muted {
+  margin: 14px 10px;
+}
+.co-workspace .co-tool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fe-fg-2);
+  text-align: start;
+}
+.co-workspace .co-tool .co-avatar {
+  flex-basis: 24px;
+  width: 24px;
+  height: 24px;
+}
+.co-workspace .co-tool[aria-selected="true"] {
+  background: var(--hz-selected);
+  color: var(--hz-selected-fg);
+}
+.co-tool > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.co-tool > small {
+  flex: none;
+  color: var(--fe-fg-3);
+  font-size: 0.75rem;
+}
+@media (max-width: 900px) {
+  .co-workspace .co-tools-button {
+    min-width: 0;
+    padding: 6px;
+    border-color: transparent;
+    background: transparent;
+  }
+  .co-workspace .co-tools-button .co-tools-button-text {
+    display: none;
+  }
+  .co-workspace .co-tools-layer {
+    padding-top: 10px;
+  }
+}

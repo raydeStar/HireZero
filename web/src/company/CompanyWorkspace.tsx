@@ -13,6 +13,7 @@ import {
   type ThemeChoice,
 } from "../lib/api";
 import { ShortcutHelp, useShortcuts } from "./Shortcuts";
+import { WorkspaceTools, type ToolPlace } from "./WorkspaceTools";
 import { Modal } from "./Modal";
 import { BrandMark } from "../components/BrandMark";
 import { hireable, homeActions, homeCards, onboardingFlow, panels, type HomeCardProps } from "../roles/company";
@@ -45,6 +46,7 @@ import {
   Moon,
   Sun,
   LogOut,
+  Search,
 } from "lucide-react";
 import { Home, isWorking, teamStatus } from "./Home";
 import { LiveStrip } from "./LiveStrip";
@@ -432,7 +434,9 @@ function CompanyWorkspaceContent({
     return () => media.removeEventListener("change", change);
   }, [theme]);
   const [help, setHelp] = useState(false);
+  const [tools, setTools] = useState(false);
   useShortcuts({
+    tools: () => setTools(true),
     go: (place) => (place === "settings" ? openHub("integrations") : setTab(place)),
     toggleMode: () => {
       const r = routeRef.current;
@@ -1247,6 +1251,17 @@ function CompanyWorkspaceContent({
             </nav>
           )}
           <span className="fe-topbar-spacer" />
+          <button
+            className="co-tools-button"
+            aria-label="Workspace tools"
+            title="Workspace tools (Ctrl+K)"
+            aria-haspopup="dialog"
+            onClick={() => setTools(true)}
+          >
+            <Search size={16} aria-hidden="true" />
+            <span className="co-tools-button-text">Search</span>
+            <kbd className="co-tools-button-text">Ctrl K</kbd>
+          </button>
           <InboxButton version={d.cursor ?? 0} open={() => openHub("inbox")} />
           {onSignOut && (
             <button
@@ -2372,6 +2387,26 @@ function CompanyWorkspaceContent({
         </div>
       )}
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+      {tools && (
+        <WorkspaceTools
+          snapshot={snapshot}
+          sections={hubSections.filter(
+            ([key]) => !(snapshot.capabilities.signupCompany && customerHidden.includes(key)),
+          )}
+          onSection={(key) => openHub(key as HubSection)}
+          onPlace={(place: ToolPlace) =>
+            place === "work"
+              ? navigate({ tab: "company", selected: "", thread: "", mode: "work" })
+              : place === "home" && tab === "home" && deskAvailable
+                ? showHomeView("chat")
+                : setTab(place)
+          }
+          onEmployee={(person, destination) => employeeDestination(person, destination)}
+          onWork={(task) => openWork(task)}
+          onShortcuts={() => setHelp(true)}
+          onClose={() => setTools(false)}
+        />
+      )}
       {!docked && sheet && (
         <Modal label="Work queue" className="co-queue-drawer" onClose={() => setSheet(false)}>
           {cockpit}

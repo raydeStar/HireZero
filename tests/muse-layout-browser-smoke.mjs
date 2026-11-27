@@ -470,6 +470,77 @@ try {
     true,
     "Escape restores focus to the help opener",
   );
+  // Workspace tools (docs/adr/0197, step 4): Ctrl+K opens one panel that reaches every screen. Nothing the app has
+  // today may drop out of it: every place and every settings or wiki section is listed, and a search opens one.
+  const beforeTools = await evaluate("location.search");
+  await key("k", 2);
+  await until(
+    () =>
+      evaluate(
+        "document.activeElement?.getAttribute('aria-label')==='Search the workspace'",
+      ),
+    "Ctrl+K opens Workspace tools with the search focused",
+  );
+  const listed = await evaluate(
+    "[...document.querySelectorAll('.co-tools .co-tool span')].map(item=>item.textContent)",
+  );
+  for (const expected of [
+    "Company Desk",
+    "Company chat",
+    "Team work",
+    "Dashboard",
+    "People",
+    "Plans",
+    "Meetings",
+    "Inbox",
+    "Business brief",
+    "Documents",
+    "Memory",
+    "Recurring work",
+    "Today",
+    "Departments",
+    "Budgets",
+    "Usage",
+    "Billing",
+    "Progress",
+    "Members",
+    "Integrations",
+    "Audit log",
+    "Companies",
+    "Keyboard shortcuts",
+  ])
+    assert.ok(
+      listed.includes(expected),
+      `Workspace tools reaches ${expected} (listed: ${listed.join(", ")})`,
+    );
+  await send("Input.insertText", { text: "invoice" });
+  await until(
+    () =>
+      evaluate(
+        "[...document.querySelectorAll('.co-tools .co-tool span')].map(item=>item.textContent).join()==='Billing'",
+      ),
+    "searching by a word the section name lacks finds it",
+  );
+  for (const type of ["keyDown", "keyUp"])
+    await send("Input.dispatchKeyEvent", {
+      type,
+      key: "Enter",
+      code: "Enter",
+      windowsVirtualKeyCode: 13,
+    });
+  await until(
+    () =>
+      evaluate(
+        "location.search.includes('section=billing')&&!document.querySelector('dialog:modal')",
+      ),
+    "Enter opens the chosen section in the app and closes the panel",
+  );
+  await evaluate("history.back()");
+  await until(
+    () => evaluate(`location.search===${JSON.stringify(beforeTools)}`),
+    "Back returns from the section Workspace tools opened",
+  );
+  await evaluate("window.fixtureHelpReturn.focus()");
   await key("w");
   await until(
     () => evaluate("!location.search.includes('mode=work')"),
@@ -1170,7 +1241,7 @@ try {
 
   assert.equal(errors.length, 0, "No uncaught UI exceptions");
   console.log(
-    "PASS real Chrome Muse layout: home overview, real keyboard shortcuts, modal focus and background isolation, Escape/backdrop focus restoration, responsive docking, exact cockpit work navigation, theme switch, loaded chat and work board, drawer Escape, company section history and reload, employee switching, private draft recovery, and persisted queue order. The doorway now has a doorman.",
+    "PASS real Chrome Muse layout: home overview, real keyboard shortcuts, modal focus and background isolation, Escape/backdrop focus restoration, responsive docking, exact cockpit work navigation, theme switch, loaded chat and work board, drawer Escape, Workspace tools reaching every section by Ctrl+K and search, company section history and reload, employee switching, private draft recovery, and persisted queue order. The doorway now has a doorman.",
   );
   await send("Browser.close").catch(() => {});
 } catch (e) {

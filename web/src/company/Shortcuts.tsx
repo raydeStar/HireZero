@@ -9,9 +9,11 @@ export type ShortcutActions = {
   focusMessage: () => void;
   escape: () => boolean;
   help: () => void;
+  tools: () => void;
 };
 
 export const shortcutList: [string, string][] = [
+  ["Ctrl K", "Search and open any screen"],
   ["?", "Show these shortcuts"],
   ["/", "Write a message"],
   ["g then h", "Home"],
@@ -42,6 +44,12 @@ export function useShortcuts(actions: ShortcutActions) {
       const a = latest.current;
       if (event.key === "Escape") {
         if (a.escape()) event.preventDefault();
+        return;
+      }
+      // Ctrl+K (Cmd+K on a Mac) opens Workspace tools from anywhere, even while typing.
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        a.tools();
         return;
       }
       const target = event.target as HTMLElement | null;
@@ -89,7 +97,9 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
                 {keys.split(" then ").map((k, i) => (
                   <span key={k}>
                     {i > 0 && " then "}
-                    <kbd>{k}</kbd>
+                    {k.split(" ").map((part) => (
+                      <kbd key={part}>{part}</kbd>
+                    ))}
                   </span>
                 ))}
               </dt>
