@@ -456,7 +456,7 @@ try {
     "constraints",
   ])
     await field(name, "Approved fictional " + name);
-  await click("Company");
+  await click("Home");
   await click("People");
   await reload();
   assert.equal(

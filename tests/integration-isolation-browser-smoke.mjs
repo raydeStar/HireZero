@@ -801,7 +801,7 @@ try {
         );
         assert.equal(
           await evaluate(
-            "document.querySelector('.co-needs h3').textContent.includes('Needs you')",
+            "document.querySelector('.co-needs .co-queue-section').textContent.includes('Needs you')",
           ),
           canWork,
         );

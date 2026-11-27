@@ -195,6 +195,10 @@ try {
       "--no-default-browser-check",
       "--disable-component-update",
       "--disable-domain-reliability",
+      // As runtime/browser/runner.mjs launches it: desktop Chrome's built-in extensions otherwise open background
+      // targets that the driver rightly refuses, which would fail an otherwise complete itinerary.
+      "--disable-extensions",
+      "--disable-component-extensions-with-background-pages",
       "--proxy-server=http://127.0.0.1:9",
       "--proxy-bypass-list=<-loopback>",
       "--host-resolver-rules=MAP * ~NOTFOUND",

@@ -259,7 +259,7 @@ try {
       "[...document.querySelectorAll('[data-role-suggestion]')].map(e=>e.dataset.roleSuggestion)",
     );
   const openBrief = async () => {
-    await click("Company");
+    await click("Wiki");
     await click("Business brief");
     await idle();
   };
@@ -383,11 +383,12 @@ try {
       a.body.includes(expected),
     );
     assert.ok(result, "The shown result is saved");
-    assert.equal(
+    assert.deepEqual(
       await evaluate(
-        `new URLSearchParams(location.search).get('work')===${JSON.stringify(result.taskId)} && new URLSearchParams(location.search).get('mode')==='work' && document.querySelector('[data-artifact-id="${result.id}"]')?.open===true`,
+        // The Muse layout opens work in its window beside or over the chat; what matters is the exact result.
+        `(()=>{const q=new URLSearchParams(location.search);return {work:q.get('work'),window:!!document.querySelector('.co-work-window'),open:document.querySelector('[data-artifact-id="${result.id}"]')?.open===true};})()`,
       ),
-      true,
+      { work: result.taskId, window: true, open: true },
       "The first assignment opens its exact saved result for review",
     );
     await click("Approve result");
