@@ -78,7 +78,9 @@ public static class CompanyWorkspace
         CompanyBillingRuntime? fixtureBilling = null,
         Func<CompanyApiModel[]>? fixtureCompanyModels = null,
         Func<string, HttpMessageHandler?>? fixtureCompanyModelHandler = null,
-        Func<string, HttpMessageHandler?>? fixtureCompanyDecisionHandler = null
+        Func<string, HttpMessageHandler?>? fixtureCompanyDecisionHandler = null,
+        // Runs sealed plan steps (docs/adr/0194). Hosts have none until a role's runner ships (docs/adr/0195).
+        ISealedStepRunner? fixtureSealedRunner = null
     )
     {
         settings ??= CompanySettings.Load();
@@ -243,6 +245,7 @@ public static class CompanyWorkspace
             )
             {
                 Clock = fixtureClock ?? (() => DateTimeOffset.UtcNow),
+                SealedRunner = fixtureSealedRunner,
                 SignupInvitesEnabled = settings.SignupInvites,
                 CurrentModelRouting = () => model.Routing,
                 CurrentMeasuredRuntimeIdentity = () => model.MeasuredIdentity,
@@ -289,6 +292,15 @@ public static class CompanyWorkspace
                     s.GetRequiredService<ILogger<CompanyBrowserService>>()
                 ));
                 builder.Services.AddHostedService(s => s.GetRequiredService<CompanyBrowserService>());
+            }
+            if (fixtureSealedRunner is not null)
+            {
+                builder.Services.AddSingleton(s => new CompanySealedPlanService(
+                    () => sandboxStores(),
+                    fixtureSealedRunner,
+                    s.GetRequiredService<ILogger<CompanySealedPlanService>>()
+                ));
+                builder.Services.AddHostedService(s => s.GetRequiredService<CompanySealedPlanService>());
             }
             if (sandbox is not null)
             {
@@ -462,6 +474,7 @@ public static class CompanyWorkspace
                     )
                     {
                         Clock = fixtureClock ?? (() => DateTimeOffset.UtcNow),
+                        SealedRunner = fixtureSealedRunner,
                         SignupInvitesEnabled = settings.SignupInvites,
                         CurrentModelRouting = () => companyModel.Routing,
                         CurrentMeasuredRuntimeIdentity = () => companyModel.MeasuredIdentity,

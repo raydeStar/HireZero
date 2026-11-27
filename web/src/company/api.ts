@@ -311,6 +311,50 @@ export type MeasuredEntry = {
     };
   };
 };
+// A sealed plan (docs/adr/0194): one approval runs every step, in order, within its scope and limits.
+export type SealedPlan = {
+  id: string;
+  employeeId: string;
+  threadId: string;
+  title: string;
+  problem: string;
+  change: string;
+  evidence: { label: string; url?: string | null; detail?: string | null }[];
+  steps: { kind: string; label: string }[];
+  scope: string;
+  limits: { tokens: number; seconds: number; spendCents: number };
+  endStates: { id: string; label: string; through: number; note: string }[];
+  action: string;
+  digest: string;
+  proposedAt: string;
+  expiresAt: string;
+  afterSequence: number;
+  state: string;
+  version: number;
+  endState?: string | null;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  next: number;
+  dispatchTaken: boolean;
+  stepStartedAt?: string | null;
+  receipts: {
+    step: number;
+    kind: string;
+    outcome: string;
+    summary: string;
+    at: string;
+    link?: string | null;
+    tokens: number;
+    seconds: number;
+    spendCents: number;
+  }[];
+  reason?: string | null;
+  finishedAt?: string | null;
+  through: number;
+  usedTokens: number;
+  usedSeconds: number;
+  usedSpendCents: number;
+};
 export type Handoff = {
   id: string;
   artifactId: string;
@@ -364,6 +408,7 @@ export type Snapshot = {
     meetings: Meeting[];
     measured?: MeasuredEntry[];
     handoffs?: Handoff[];
+    sealedPlans?: SealedPlan[];
     cursor: number;
     budgets: { id: string; limit: number; used: number; reserved: number; version?: number }[];
     budgetLabels?: Record<string, string>;

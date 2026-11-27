@@ -635,6 +635,14 @@ public sealed partial class CompanyStore
                 return AssignHandoff(db, c);
             case "handoff.revoke":
                 return RevokeHandoff(db, c);
+            case "sealed.approve":
+                return ApproveSealedPlan(db, c);
+            case "sealed.decline":
+                return DeclineSealedPlan(db, c);
+            case "sealed.stop":
+                return StopSealedPlan(db, c);
+            case "sealed.acknowledge":
+                return AcknowledgeSealedPlan(db, c);
             case "handoff.create":
             {
                 var a = Need<CompanyArtifact>(db, c.Id);

@@ -497,7 +497,17 @@ function CompanyWorkspaceContent({
       });
     else if (need.kind === "memory")
       navigate({ ...routeRef.current, tab: "departments", section: "memory", memoryId: need.taskId, work: "" });
-    else if (need.kind === "plan") navigate({ tab: "plans", selected: "", thread: "", planId: need.targetId });
+    // A sealed plan opens its conversation at its card (docs/adr/0194).
+    else if (need.kind === "sealed-plan" && need.employeeId && need.threadId) {
+      openConversation(need.employeeId, need.threadId);
+      window.setTimeout(
+        () =>
+          document
+            .querySelector(`[data-plan-id="${CSS.escape(need.targetId ?? "")}"]`)
+            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        600,
+      );
+    } else if (need.kind === "plan") navigate({ tab: "plans", selected: "", thread: "", planId: need.targetId });
     else if (need.kind === "meeting") navigate({ tab: "meetings", selected: "", thread: "", meetingId: need.targetId });
     else if ((need.kind === "onboarding" || need.kind === "knowledge") && need.employeeId) {
       // An unfinished hire, or the context draft that finishes it, resumes in the hiring guide (UX round 6).

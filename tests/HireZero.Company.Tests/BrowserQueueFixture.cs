@@ -110,6 +110,11 @@ static class BrowserQueueFixture
             Environment.GetEnvironmentVariable("HIREZERO_BROWSER_PUBLIC_REVIEW") == "1"
                 ? new BrowserFixtureExecutor { ReleaseFailures = 1 }
                 : null;
+        // Sealed plans with a fictional step runner (docs/adr/0194).
+        var sealedRunner =
+            Environment.GetEnvironmentVariable("HIREZERO_BROWSER_SEALED") == "1"
+                ? new SealedPlanFixtureRunner { DelayMs = 1500 }
+                : null;
         var clockTicks = DateTimeOffset.UtcNow.UtcTicks;
         IModelProvider? model =
             decisions is not null ? new UsageModel()
@@ -133,6 +138,7 @@ static class BrowserQueueFixture
             fixtureNotificationSender: notices,
             fixtureSandbox: sandbox,
             fixtureBrowser: publicBrowser,
+            fixtureSealedRunner: sealedRunner,
             fixtureBilling: billing?.Runtime(),
             fixtureCompanyModels: decisions is not null ? CompanyDecisionFixture.Models
                 : companyKeys is null ? null
@@ -174,6 +180,8 @@ static class BrowserQueueFixture
                 }
             );
         }
+        if (sealedRunner is not null)
+            SealedPlanFixture.Map(app, sealedRunner);
         if (Environment.GetEnvironmentVariable("HIREZERO_BROWSER_CONNECTION_MEMBERS") == "1")
             ConnectionMemberFixture.Map(app);
         if (memoryAnalysis is not null)

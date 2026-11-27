@@ -78,6 +78,10 @@ public sealed record EmployeeManifest(
     // Read-only, tool-backed work the owner can start, such as gathering evidence (docs/adr/0011-employee-actions.md).
     public EmployeeAction[] Actions { get; init; } = [];
 
+    // Kinds of step this role's sealed plans may contain (docs/adr/0194). Reports marks a milestone the employee
+    // posts in the conversation when the step succeeds, such as "Pull request opened".
+    public EmployeeStepKind[] StepKinds { get; init; } = [];
+
     // Position in hiring lists; the first employee is the suggested first hire. Ties sort by name.
     public int DisplayOrder { get; init; } = 100;
 
@@ -155,6 +159,11 @@ public enum ToolRisk
 public sealed record EmployeeTool(string Id, ToolRisk Risk, string Purpose);
 
 public sealed record EmployeeKpi(string Id, string Name, string Unit, string Description);
+
+public sealed record EmployeeStepKind(string Id, string Name, string Description)
+{
+    public bool Reports { get; init; }
+}
 
 public sealed record EmployeeAction(string Id, string Name, string Description, ActionField[] Fields)
 {
@@ -290,6 +299,11 @@ public static partial class EmployeeModuleCatalog
             "action ids must be lowercase identifiers distinct from skill ids."
         );
         Require(manifest.Actions.Select(a => a.Id).Distinct().Count() == manifest.Actions.Length, "action ids repeat.");
+        Require(
+            manifest.StepKinds.All(k => Identifier().IsMatch(k.Id) && k.Name.Length is > 0 and <= 80)
+                && manifest.StepKinds.Select(k => k.Id).Distinct().Count() == manifest.StepKinds.Length,
+            "step kinds need distinct lowercase ids and a short name."
+        );
         Require(
             manifest.Actions.All(a =>
                 a.Fields.Length > 0

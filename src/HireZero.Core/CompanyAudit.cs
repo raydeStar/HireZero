@@ -186,6 +186,7 @@ public sealed partial class CompanyStore
             CompanyDecision => ("decision", "co_decisions"),
             CompanyExecutionGrant => ("coding-run", "co_execution_grants"),
             CompanySandboxJob => ("sandbox-run", "co_sandbox_jobs"),
+            CompanySealedPlan => ("sealed-plan", "co_sealed_plans"),
             _ => (null, null),
         };
         if (kind is null)
@@ -246,6 +247,23 @@ public sealed partial class CompanyStore
                     s.Version,
                     s.Digest,
                 }),
+            },
+            CompanySealedPlan p => new
+            {
+                p.EmployeeId,
+                p.State,
+                p.Digest,
+                p.EndState,
+                p.ApprovedBy,
+                p.Next,
+                p.DispatchTaken,
+                receipts = p.Receipts.Select(r => new
+                {
+                    r.Step,
+                    r.Outcome,
+                    r.Digest,
+                }),
+                p.Reason,
             },
             CompanySandboxJob j => new
             {

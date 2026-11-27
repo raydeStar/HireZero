@@ -33,7 +33,11 @@ export function deskThread(snapshot: Snapshot, employee: Employee): string | und
 // The desk needs an active employee with a private conversation, and some work begun.
 export function deskReady(snapshot: Snapshot) {
   const lead = leadEmployee(snapshot);
-  return !!lead && !!deskThread(snapshot, lead) && snapshot.data.tasks.some(startedWork);
+  return (
+    !!lead &&
+    !!deskThread(snapshot, lead) &&
+    (snapshot.data.tasks.some(startedWork) || !!snapshot.data.sealedPlans?.length)
+  );
 }
 
 // Home is the conversation once work has begun (owner feedback, 2026-11-06): the lead employee's chat fills the page,
@@ -205,6 +209,8 @@ export function Desk({
         needsLoading={needsLoading}
         onRetryNeeds={onRetryNeeds}
         onNewOutcome={onNewOutcome}
+        run={run}
+        acting={busy}
         lead={employee}
         onOpenNeed={onOpenNeed}
         onOpenWork={onOpenWork}

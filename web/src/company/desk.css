@@ -852,3 +852,210 @@
 .co-workspace .co-hero-quiet button.co-primary:hover {
   background: var(--hz-ink-hover);
 }
+
+/* Step 7 (docs/adr/0197, docs/adr/0194): the plan card. One decision, worded as its action; after the yes, each
+   step's receipt as it arrives. */
+.co-workspace .co-plan-card {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--fe-accent-line);
+  border-left: 4px solid var(--fe-accent);
+  border-radius: 14px;
+  background: var(--fe-surface);
+  box-shadow: var(--fe-shadow);
+}
+.co-workspace .co-plan-card.co-plan-hero {
+  margin: 0;
+  box-shadow: var(--fe-shadow-lg);
+}
+.co-workspace .co-plan-completed {
+  border-left-color: #2f8a5b;
+}
+.co-workspace .co-plan-stopped,
+.co-workspace .co-plan-failed,
+.co-workspace .co-plan-declined,
+.co-workspace .co-plan-expired {
+  border-left-color: #c2455a;
+}
+.co-workspace .co-plan-unknown {
+  border-left-color: #d8a034;
+}
+.co-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--fe-fg-3);
+}
+.co-plan-head .co-state-chip {
+  margin-inline-start: 8px;
+}
+.co-plan-card h3 {
+  margin: 0;
+  font-family: var(--hz-serif);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--hz-title);
+}
+.co-plan-card h4 {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  font-weight: 640;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--fe-fg-4);
+}
+.co-plan-card p {
+  margin: 0;
+  color: var(--fe-fg-2);
+  overflow-wrap: anywhere;
+}
+.co-plan-evidence {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 0.88rem;
+}
+.co-plan-evidence a {
+  color: var(--fe-accent);
+}
+.co-plan-evidence small {
+  color: var(--fe-fg-3);
+}
+.co-plan-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.co-plan-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 0.9rem;
+  color: var(--fe-fg-2);
+}
+.co-plan-step > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--fe-fg-4);
+}
+.co-plan-step small {
+  color: var(--fe-fg-3);
+}
+.co-plan-step a {
+  color: var(--fe-accent);
+}
+.co-plan-step-done > svg {
+  color: #2f8a5b;
+}
+.co-plan-step-running > svg,
+.co-plan-step-next > svg {
+  color: var(--fe-accent);
+}
+.co-plan-step-running {
+  font-weight: 600;
+  color: var(--fe-fg);
+}
+.co-plan-step-failed > svg,
+.co-plan-step-outside > svg,
+.co-plan-step-not-sent > svg {
+  color: #c2455a;
+}
+.co-plan-step-uncertain > svg {
+  color: #d8a034;
+}
+.co-plan-step-skipped {
+  color: var(--fe-fg-4);
+}
+.co-spin {
+  animation: co-spin 1.1s linear infinite;
+}
+@keyframes co-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .co-spin {
+    animation: none;
+  }
+}
+.co-workspace .co-plan-facts {
+  margin: 0;
+}
+.co-workspace .co-plan-end {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--fe-line);
+  border-radius: 10px;
+}
+.co-workspace .co-plan-end legend {
+  padding: 0 4px;
+  font-size: 0.8rem;
+  font-weight: 640;
+  color: var(--fe-fg-3);
+}
+.co-workspace .co-plan-end > label {
+  flex-direction: row;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.co-workspace .co-plan-end label > span {
+  display: grid;
+}
+.co-workspace .co-plan-end small {
+  color: var(--fe-fg-3);
+}
+.co-workspace .co-plan-card .co-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.co-workspace .co-plan-card .co-primary {
+  border-color: var(--hz-ink);
+  background: var(--hz-ink);
+  color: var(--hz-on-ink);
+  font-weight: 620;
+}
+.co-plan-decline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.co-plan-card > .co-state-note {
+  margin: 0;
+}
+/* A plan in the hero takes the brief's full width; the scorecard and what was done follow it. */
+.co-workspace .co-morning-body > .co-plan-hero {
+  grid-column: 1 / -1;
+}
+.co-workspace .co-morning-body:has(> .co-plan-hero) .co-morning-side {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.co-workspace .co-plan-card > header.co-plan-head {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.co-workspace .co-plan-card > section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}

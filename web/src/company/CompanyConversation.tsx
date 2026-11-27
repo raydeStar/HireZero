@@ -13,7 +13,8 @@ import {
 import { api } from "../lib/api";
 import { skillInput } from "../roles/company";
 import { EmployeeActions } from "./EmployeeActions";
-import type { Employee, Event, Snapshot, ThreadDetail, Work } from "./api";
+import type { Employee, Event, SealedPlan, Snapshot, ThreadDetail, Work } from "./api";
+import { PlanCard } from "./PlanCard";
 import { ConversationJob } from "./ConversationJob";
 import { MeasuredJob } from "./MeasuredJob";
 import { ConnectCard } from "./ConnectCard";
@@ -260,6 +261,13 @@ export function CompanyConversation({
   const anchorOf = (t: Work) =>
     replyAfter(t) ?? messages.reduce((found, m) => (m.sequence <= t.watermark ? m.sequence : found), Number.NaN);
   const orphaned = tasks.filter((t) => Number.isNaN(anchorOf(t)));
+  // Sealed plans this employee proposed here, after the message that was latest when they were proposed.
+  const plans = company ? [] : (d.sealedPlans ?? []).filter((p) => p.threadId === shownThread);
+  const anchored = (plan: SealedPlan) => messages.some((m) => m.sequence === plan.afterSequence);
+  const before = (plan: SealedPlan) => !messages.length || plan.afterSequence < messages[0]!.sequence;
+  const planCard = (plan: SealedPlan) => (
+    <PlanCard key={plan.id} snapshot={snapshot} plan={plan} busy={busy} run={run} />
+  );
   const latestReply = messages.filter((m) => m.author !== "owner").at(-1)?.id;
   // An API model enforces the reply allowance as a cap in US cents; included usage has no per-job limit, so its
   // planning default is sent unasked (docs/adr/0177-plain-spend-limits.md).
@@ -663,6 +671,8 @@ export function CompanyConversation({
                   </p>
                 </div>
               )}
+              {/* A plan proposed before the first message comes first; its milestones follow it. */}
+              {plans.filter((p) => !anchored(p) && before(p)).map(planCard)}
               {messages.map((message) => {
                 const fields = message.author === "owner" ? undefined : replyFields(message.body);
                 return (
@@ -721,10 +731,13 @@ export function CompanyConversation({
                       </div>
                     </article>
                     {tasks.filter((t) => anchorOf(t) === message.sequence).map(job)}
+                    {plans.filter((p) => p.afterSequence === message.sequence).map(planCard)}
                   </Fragment>
                 );
               })}
               {orphaned.map(job)}
+              {/* Plans whose anchor message is not shown (docs/adr/0194). */}
+              {plans.filter((p) => !anchored(p) && !before(p)).map(planCard)}
               {/* Connect cards this conversation raised (docs/adr/0046-connect-cards.md). */}
               {!company &&
                 (d.connections ?? [])

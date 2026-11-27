@@ -48,6 +48,8 @@ public static class CompanyAccess
     [
         "decision.prepare",
         "decision.run",
+        // One approval runs a whole sealed plan (docs/adr/0194), so only an owner gives it.
+        "sealed.approve",
         "decision.cancel",
         "decision.reconcile",
         "company.work.configure",

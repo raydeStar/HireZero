@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { Employee, Event, Snapshot, Work } from "./api";
 import { latestStep, taskStateNote } from "./TaskStateNote";
+import { PlanCard } from "./PlanCard";
 import { workGroups, workState, workTitle, type Need } from "./Cockpit";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { shortId } from "./labels";
@@ -58,6 +59,8 @@ export function MorningBrief({
   needsLoading,
   onRetryNeeds,
   onNewOutcome,
+  run,
+  acting = false,
   lead,
   onOpenNeed,
   onOpenWork,
@@ -71,6 +74,8 @@ export function MorningBrief({
   needsLoading?: boolean;
   onRetryNeeds?: () => void;
   onNewOutcome?: () => void;
+  run?: (action: string, fields: Record<string, unknown>) => Promise<unknown>;
+  acting?: boolean;
   lead: Employee;
   onOpenNeed: (need: Need) => void;
   onOpenWork: (task: Work) => void;
@@ -81,6 +86,14 @@ export function MorningBrief({
   const [folded, setFolded] = useWorkspacePreference("morning-brief-folded", false);
   const d = snapshot.data;
   const hero = needs[0];
+  // A plan waiting for its yes, or running after it, is the hero itself (docs/adr/0194): approve or watch it here.
+  const plans = d.sealedPlans ?? [];
+  const heroPlan =
+    hero?.kind === "sealed-plan"
+      ? plans.find((p) => p.id === hero.targetId)
+      : !hero
+        ? plans.filter((p) => p.state === "running").at(-1)
+        : undefined;
   const heroEmployee = d.employees.find((e) => e.id === hero?.employeeId) ?? lead;
   const heroTask = hero?.taskId ? d.tasks.find((t) => t.id === hero.taskId) : undefined;
   const busy = d.tasks.filter((t) => (workGroups.progress as readonly string[]).includes(workState(snapshot, t)));
@@ -142,7 +155,9 @@ export function MorningBrief({
       </header>
       {!folded && (
         <div className="co-morning-body">
-          {hero ? (
+          {heroPlan && run ? (
+            <PlanCard hero snapshot={snapshot} plan={heroPlan} busy={acting} run={run} />
+          ) : hero ? (
             <article className="co-hero" aria-label="Most important now">
               <div className="co-hero-who">
                 <EmployeeAvatar name={heroEmployee.name} roleId={heroEmployee.roleId} />

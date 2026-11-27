@@ -234,6 +234,24 @@ public sealed partial class CompanyStore
                             ThreadId = r.ThreadId,
                         }
                     );
+                // A sealed plan waits for its one approval; an uncertain one waits for the owner to check (docs/adr/0194).
+                foreach (
+                    var p in All<CompanySealedPlan>(db)
+                        .Where(p => p.State == "unknown" || p.State == "proposed" && Clock() < p.ExpiresAt)
+                )
+                    needs.Add(
+                        new CompanyNeed(
+                            "sealed-plan",
+                            (p.State == "unknown" ? "Check what happened: " : Who(p.EmployeeId) + " asks: ") + p.Title,
+                            p.State == "unknown" ? p.Reason ?? "The outcome of one step is not known." : p.Problem,
+                            p.EmployeeId,
+                            null
+                        )
+                        {
+                            ThreadId = p.ThreadId,
+                            TargetId = p.Id,
+                        }
+                    );
                 foreach (var p in All<CompanyPlan>(db).Where(p => p.State == "proposed"))
                     needs.Add(
                         new CompanyNeed(

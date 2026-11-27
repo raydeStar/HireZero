@@ -274,6 +274,24 @@ public sealed class DeveloperModule : IEmployeeModule
                 CompanyMessageSort.OpenRouterDefinition,
             ],
             DisplayOrder = 20,
+            // The steps a Developer plan may contain (docs/adr/0194). Their runner arrives with docs/adr/0195; until
+            // a host has one, a plan with these steps cannot be approved.
+            StepKinds =
+            [
+                new("branch", "Create a branch", "A new branch for this plan only."),
+                new("coding-run", "Make the change", "A sandboxed coding run inside the plan's paths and size."),
+                new("tests", "Run the tests", "The repository's declared tests.") { Reports = true },
+                new("commit", "Commit", "One commit with the change."),
+                new("push", "Push the branch", "Push the plan's own branch; never force."),
+                new("pull-request", "Open a pull request", "A pull request that links the plan and its evidence.")
+                {
+                    Reports = true,
+                },
+                new("merge", "Merge", "Merge only when checks are green and the pull request is unchanged.")
+                {
+                    Reports = true,
+                },
+            ],
         };
 
     public string InstructionsFor(string skill) =>

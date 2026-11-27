@@ -293,7 +293,7 @@ public sealed class CompanyInvitationTests : IAsyncDisposable
             );
             // Reconstruct the immediately preceding schema; the old company and its guest book stay intact.
             db.Execute(
-                "DROP TABLE co_member_invites; DELETE FROM module_schema_migrations WHERE owner='company' AND version=32;"
+                "DROP TABLE co_member_invites; DROP TABLE IF EXISTS co_sealed_plans; DELETE FROM module_schema_migrations WHERE owner='company' AND version>=32;"
             );
             Assert.Equal("31", db.Scalar("SELECT max(version) FROM module_schema_migrations WHERE owner='company'"));
         }
