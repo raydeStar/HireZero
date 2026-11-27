@@ -46,6 +46,10 @@ public interface IEmployeeModule
         CompanyExecutionServices services,
         CancellationToken token
     ) => throw new WorkspaceException("This employee has no reviewed execution.", 404);
+
+    // Checks a sealed plan's scope and step inputs before it is saved (docs/adr/0198). Throw WorkspaceException to
+    // refuse it. Core has already checked the step kinds, input fields and size against the manifest.
+    void ValidatePlan(SealedPlanProposal proposal) { }
 }
 
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
@@ -81,6 +85,11 @@ public sealed record EmployeeManifest(
     // Kinds of step this role's sealed plans may contain (docs/adr/0194). Reports marks a milestone the employee
     // posts in the conversation when the step succeeds, such as "Pull request opened".
     public EmployeeStepKind[] StepKinds { get; init; } = [];
+
+    // Where this role's plans may end and how each choice is worded, and what a plan may touch (docs/adr/0198). The
+    // role words these, not the proposal, so a proposal cannot relabel what the owner's yes does.
+    public EmployeePlanEnd[] PlanEnds { get; init; } = [];
+    public EmployeePlanScope? PlanScope { get; init; }
 
     // Position in hiring lists; the first employee is the suggested first hire. Ties sort by name.
     public int DisplayOrder { get; init; } = 100;
@@ -163,7 +172,24 @@ public sealed record EmployeeKpi(string Id, string Name, string Unit, string Des
 public sealed record EmployeeStepKind(string Id, string Name, string Description)
 {
     public bool Reports { get; init; }
+
+    // Typed inputs the step needs, such as a branch name. Fixed when the plan is proposed and part of its digest.
+    public ActionField[] Fields { get; init; } = [];
 }
+
+// One end state a plan may offer: the last step it runs (ThroughKind), the label, what the owner should know before
+// choosing it, and the yes button's words.
+public sealed record EmployeePlanEnd(string Id, string Label, string ThroughKind, string Note, string Action);
+
+// What a plan may touch: a target (a repository), areas inside it (paths) and a size limit in the role's unit, with
+// the rules the role always enforces in the owner's words.
+public sealed record EmployeePlanScope(
+    string TargetLabel,
+    string AreaLabel,
+    string SizeUnit,
+    int MaxSize,
+    string Rules
+);
 
 public sealed record EmployeeAction(string Id, string Name, string Description, ActionField[] Fields)
 {
@@ -300,9 +326,27 @@ public static partial class EmployeeModuleCatalog
         );
         Require(manifest.Actions.Select(a => a.Id).Distinct().Count() == manifest.Actions.Length, "action ids repeat.");
         Require(
-            manifest.StepKinds.All(k => Identifier().IsMatch(k.Id) && k.Name.Length is > 0 and <= 80)
+            manifest.StepKinds.All(k =>
+                Identifier().IsMatch(k.Id)
+                && k.Name.Length is > 0 and <= 80
+                && k.Fields.All(f => Identifier().IsMatch(f.Id) && f.MaxLength is > 0 and <= 400)
+                && k.Fields.Select(f => f.Id).Distinct().Count() == k.Fields.Length
+            )
                 && manifest.StepKinds.Select(k => k.Id).Distinct().Count() == manifest.StepKinds.Length,
-            "step kinds need distinct lowercase ids and a short name."
+            "step kinds need distinct lowercase ids, a short name and bounded input fields."
+        );
+        Require(
+            manifest.PlanEnds.All(e =>
+                Identifier().IsMatch(e.Id)
+                && manifest.StepKinds.Any(k => k.Id == e.ThroughKind)
+                && e.Label.Length is > 0 and <= 120
+                && e.Action.Length is > 0 and <= 60
+                && e.Note.Length is > 0 and <= 400
+            )
+                && manifest.PlanEnds.Select(e => e.Id).Distinct().Count() == manifest.PlanEnds.Length
+                && (manifest.StepKinds.Length == 0 || manifest.PlanEnds.Length > 0 && manifest.PlanScope is not null)
+                && (manifest.PlanScope is null || manifest.PlanScope.MaxSize > 0),
+            "plan end states need distinct ids, a declared last step and owner-facing words; plans need a scope."
         );
         Require(
             manifest.Actions.All(a =>

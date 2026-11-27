@@ -187,6 +187,8 @@ try {
     evaluate(
       `(()=>{const b=[...${card(id)}.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(text)});if(!b)throw Error('No button '+${JSON.stringify(text)});b.click()})()`,
     );
+  const approve = (id) =>
+    evaluate(`${card(id)}.querySelector('.co-primary').click()`);
   const screenshot = async (name) => {
     await fs.mkdir(path.join(repo, "test-results"), { recursive: true });
     await fs.writeFile(
@@ -214,7 +216,8 @@ try {
     await evaluate(
       `${card(first.id)}.querySelector('.co-primary').textContent`,
     ),
-    "Yes, fix it",
+    "Yes, open the pull request",
+    "the role words the yes button for the chosen end state",
   );
   assert.ok(
     (await today()).needsYou.some(
@@ -234,6 +237,12 @@ try {
     async () => (await steps(first.id)).at(-1) === "pending",
     "choosing merge includes it",
   );
+  assert.equal(
+    await evaluate(
+      `${card(first.id)}.querySelector('.co-primary').textContent`,
+    ),
+    "Yes, fix and merge",
+  );
   await evaluate(
     `${card(first.id)}.querySelectorAll('.co-plan-end input')[0].click()`,
   );
@@ -244,7 +253,7 @@ try {
   await screenshot("sealed-plan-hero-desktop.png");
 
   // 2. One yes runs every step to the pull request, with milestones in the Developer's conversation.
-  await press(first.id, "Yes, fix it");
+  await approve(first.id);
   await until(
     async () =>
       (await plans()).find((p) => p.id === first.id)?.state === "completed",
@@ -298,7 +307,7 @@ try {
     () => evaluate(`!!${card(second.id)}`),
     "the second plan appears",
   );
-  await press(second.id, "Yes, fix it");
+  await approve(second.id);
   await until(
     async () =>
       (await plans()).find((p) => p.id === second.id)?.state === "unknown",
@@ -339,7 +348,7 @@ try {
   await fixture("/__fixture/sealed-mode", { mode: "ok", delayMs: 1200 });
   const third = await fixture("/__fixture/sealed-propose");
   await until(() => evaluate(`!!${card(third.id)}`), "the third plan appears");
-  await press(third.id, "Yes, fix it");
+  await approve(third.id);
   await until(
     async () =>
       ((await plans()).find((p) => p.id === third.id)?.receipts.length ?? 0) >=
@@ -394,8 +403,54 @@ try {
   );
   assert.equal((await calls()).calls, callsBeforeDecline);
 
-  // 6. Phone: a waiting plan is the hero, and approving works from it.
+  // 6. Two plans wait: approving the first with Merge must not carry that choice to the next one in the hero.
   const fifth = await fixture("/__fixture/sealed-propose");
+  const sixth = await fixture("/__fixture/sealed-propose");
+  await send("Page.navigate", { url: url + "/" });
+  await until(
+    () =>
+      evaluate(
+        `!!document.querySelector('.co-plan-hero[data-plan-id="${fifth.id}"]')`,
+      ),
+    "the first waiting plan leads",
+  );
+  await evaluate(
+    `${card(fifth.id)}.querySelectorAll('.co-plan-end input')[1].click()`,
+  );
+  await until(
+    () =>
+      evaluate(
+        `${card(fifth.id)}.querySelector('.co-primary').textContent==='Yes, fix and merge'`,
+      ),
+    "merge chosen on the first plan",
+  );
+  await approve(fifth.id);
+  await until(
+    () =>
+      evaluate(
+        `!!document.querySelector('.co-plan-hero[data-plan-id="${sixth.id}"]')`,
+      ),
+    "the next plan takes the hero",
+  );
+  assert.deepEqual(
+    await evaluate(
+      `[...${card(sixth.id)}.querySelectorAll('.co-plan-end input')].map(i=>i.checked)`,
+    ),
+    [true, false],
+    "the next plan starts from its own default end state",
+  );
+  assert.equal(
+    await evaluate(
+      `${card(sixth.id)}.querySelector('.co-primary').textContent`,
+    ),
+    "Yes, open the pull request",
+  );
+  assert.equal(
+    (await plans()).find((p) => p.id === fifth.id).endState,
+    "merge",
+  );
+
+  // 7. Phone: a waiting plan is the hero, and approving works from it.
   await send("Emulation.setDeviceMetricsOverride", {
     width: 375,
     height: 812,
@@ -406,20 +461,20 @@ try {
   await until(
     () =>
       evaluate(
-        `!!document.querySelector('.co-plan-hero[data-plan-id="${fifth.id}"]')`,
+        `!!document.querySelector('.co-plan-hero[data-plan-id="${sixth.id}"]')`,
       ),
     "the phone desk leads with the plan",
   );
   await screenshot("sealed-plan-hero-phone.png");
-  await press(fifth.id, "Yes, fix it");
+  await approve(sixth.id);
   await until(
     async () =>
-      (await plans()).find((p) => p.id === fifth.id)?.state !== "proposed",
+      (await plans()).find((p) => p.id === sixth.id)?.state !== "proposed",
     "approving works from the phone hero",
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS sealed plans: the plan card in the hero and conversation, one yes to a pull request with milestones, an uncertain step never retried and marked as checked, Stop mid-run, Decline with a reason, and approval from the phone.",
+    "PASS sealed plans: the plan card in the hero and conversation, one yes to a pull request with milestones, an uncertain step never retried and marked as checked, Stop mid-run, Decline with a reason, no end-state carry-over between plans, and approval from the phone.",
   );
 } catch (e) {
   await fs.mkdir(path.join(repo, "test-results"), { recursive: true });

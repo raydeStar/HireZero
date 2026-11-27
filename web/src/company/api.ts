@@ -320,11 +320,12 @@ export type SealedPlan = {
   problem: string;
   change: string;
   evidence: { label: string; url?: string | null; detail?: string | null }[];
-  steps: { kind: string; label: string }[];
-  scope: string;
+  steps: { kind: string; label: string; inputs: Record<string, string> }[];
+  // What the plan may touch, and the rules its role always enforces (docs/adr/0198).
+  scope: { target: string; areas: string[]; maxSize: number; unit: string; rules: string };
   limits: { tokens: number; seconds: number; spendCents: number };
-  endStates: { id: string; label: string; through: number; note: string }[];
-  action: string;
+  // Worded by the role, not the proposal: the label, what to know before choosing it, and the yes button.
+  endStates: { id: string; label: string; through: number; note: string; action: string }[];
   digest: string;
   proposedAt: string;
   expiresAt: string;
@@ -347,6 +348,8 @@ export type SealedPlan = {
     tokens: number;
     seconds: number;
     spendCents: number;
+    areas: string[];
+    size: number;
   }[];
   reason?: string | null;
   finishedAt?: string | null;
@@ -354,6 +357,7 @@ export type SealedPlan = {
   usedTokens: number;
   usedSeconds: number;
   usedSpendCents: number;
+  usedSize: number;
 };
 export type Handoff = {
   id: string;

@@ -14,6 +14,7 @@ public sealed record CompanyRole(
 {
     public Func<string, string, string>? ValidateInput { get; init; }
     public Func<string, string>? InstructionsForSkill { get; init; }
+    public Action<SealedPlanProposal>? ValidatePlan { get; init; }
     public string? UnavailableReason { get; init; }
     public bool WorkspaceClaims { get; init; }
     public bool CompanyOverview { get; init; }
@@ -46,6 +47,7 @@ public sealed record CompanyRole(
         {
             ValidateInput = module.ValidateInput,
             InstructionsForSkill = module.InstructionsFor,
+            ValidatePlan = module.ValidatePlan,
             WorkspaceClaims = manifest.Capabilities.WorkspaceClaims,
             CompanyOverview = manifest.Capabilities.CompanyOverview,
             ExecutionSkills = manifest.SkillIds(SkillMode.Execution),

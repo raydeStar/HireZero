@@ -85,16 +85,13 @@ public sealed class CompanySealedPlanTests : IDisposable
         var unknown = SealedPlanFixture.Proposal(developer, thread) with
         {
             Steps = [new("deploy", "Deploy to production")],
-            EndStates = [new("deploy", "Deploy", 0, "")],
+            EndStates = ["pull-request"],
         };
         Assert.Contains(
             "does not declare",
             Assert.Throws<WorkspaceException>(() => store.ProposeSealedPlan(unknown)).Message
         );
-        var bounds = SealedPlanFixture.Proposal(developer, thread) with
-        {
-            EndStates = [new("too-far", "Too far", 9, "")],
-        };
+        var bounds = SealedPlanFixture.Proposal(developer, thread) with { EndStates = ["ship-it-anyway"] };
         Assert.Throws<WorkspaceException>(() => store.ProposeSealedPlan(bounds));
         Assert.Throws<WorkspaceException>(() =>
             store.ProposeSealedPlan(SealedPlanFixture.Proposal(developer, thread) with { Limits = new(0, 60, 0) })
@@ -301,6 +298,205 @@ public sealed class CompanySealedPlanTests : IDisposable
         Assert.Equal("declined", declined.State);
         Assert.Equal("Not this week.", declined.Reason);
         Assert.Throws<WorkspaceException>(() => Approve(store, declined, "pull-request"));
+    }
+
+    [Fact]
+    public void TheRoleWordsTheChoiceAndChecksScopeAndInputs()
+    {
+        var (store, _, plan) = Proposed();
+        Assert.Equal(["Yes, open the pull request", "Yes, fix and merge"], plan.EndStates.Select(e => e.Action));
+        Assert.Contains("will not see the exact change", plan.EndStates[1].Note);
+        Assert.Equal([5, 6], plan.EndStates.Select(e => e.Through));
+        Assert.Equal("changed lines", plan.Scope.Unit);
+        Assert.Contains("Never force-pushes", plan.Scope.Rules);
+        Assert.Equal("fix/shipping-once", plan.Steps[0].Inputs["branch"]);
+
+        var developer = MeasuredQueueChecks.Items<CompanyEmployee>(store, "employees").Single();
+        var proposal = SealedPlanFixture.Proposal(developer, SealedPlanFixture.ThreadOf(store, developer));
+        void Refused(SealedPlanProposal p, string text) =>
+            Assert.Contains(text, Assert.Throws<WorkspaceException>(() => store.ProposeSealedPlan(p)).Message);
+        Refused(proposal with { Scope = proposal.Scope with { Areas = [".github/workflows/"] } }, "workflow");
+        Refused(proposal with { Scope = proposal.Scope with { Areas = ["../outside/"] } }, "relative");
+        Refused(proposal with { Scope = proposal.Scope with { MaxSize = 5_000 } }, "at most 400 changed lines");
+        Refused(proposal with { Scope = proposal.Scope with { Target = "not a repository" } }, "owner/name");
+        var steps = proposal.Steps.ToArray();
+        steps[4] = steps[4] with { Inputs = new() { ["branch"] = "main" } };
+        Refused(proposal with { Steps = steps }, "pushes only the branch it creates");
+        steps = proposal.Steps.ToArray();
+        steps[0] = steps[0] with { Inputs = [] };
+        Refused(proposal with { Steps = steps }, "needs exactly: branch");
+        Refused(proposal with { Steps = [.. proposal.Steps.Reverse()] }, "in order");
+        Refused(proposal with { Evidence = [new("Looks like a link", "javascript:alert(1)")] }, "http(s) addresses");
+    }
+
+    [Fact]
+    public async Task AChangeOutsideTheScopeStopsThePlanBeforeTheNextStep()
+    {
+        var (store, runner, plan) = Proposed();
+        runner.Mode = "scope-at:1";
+        Approve(store, plan, "merge");
+        var stopped = await RunAll(store, runner, plan.Id);
+        Assert.Equal("stopped", stopped.State);
+        Assert.Contains("src/checkout/pay.ts", stopped.Reason);
+        Assert.Equal(["branch", "coding-run"], runner.Calls.Select(c => c.Kind).ToArray());
+
+        var (small, smallRunner, _) = Proposed("small");
+        var developer = MeasuredQueueChecks.Items<CompanyEmployee>(small, "employees").Single();
+        var proposal = SealedPlanFixture.Proposal(
+            developer,
+            SealedPlanFixture.ThreadOf(small, developer),
+            "Smaller fix"
+        );
+        var tight = small.ProposeSealedPlan(proposal with { Scope = proposal.Scope with { MaxSize = 10 } });
+        Approve(small, tight, "pull-request");
+        var grown = await RunAll(small, smallRunner, tight.Id);
+        Assert.Equal("stopped", grown.State);
+        Assert.Contains("grew to 18 changed lines, over the plan's 10", grown.Reason);
+    }
+
+    [Fact]
+    public async Task AZeroSpendLimitAllowsNoSpend()
+    {
+        var (store, runner, plan) = Proposed();
+        Assert.Equal(0, plan.Limits.SpendCents);
+        runner.SpendCentsPerStep = 3;
+        Approve(store, plan, "pull-request");
+        var stopped = await RunAll(store, runner, plan.Id);
+        Assert.Equal("stopped", stopped.State);
+        Assert.Equal("It went over its spend limit.", stopped.Reason);
+        Assert.Single(runner.Calls);
+    }
+
+    [Fact]
+    public async Task APausedCompanyHoldsTheNextStepAndResumesItWithoutAReplay()
+    {
+        var (store, runner, plan) = Proposed();
+        Approve(store, plan, "pull-request");
+        await new CompanySealedPlanRunner(store, runner).RunNextAsync(plan.Id, CancellationToken.None);
+        var inFlight = store.TakeSealedStep(plan.Id)!;
+        CompanyWorkControlTests.Set(store, paused: true);
+        Assert.False(store.SealedStepAuthorized(plan.Id, inFlight.Step));
+        var held = store.RecordSealedStep(plan.Id, inFlight.Step, new("not-sent", "Paused before the call."));
+        Assert.Equal("running", held.State);
+        Assert.False(held.DispatchTaken);
+        Assert.Single(held.Receipts);
+        Assert.Null(store.TakeSealedStep(plan.Id));
+
+        CompanyWorkControlTests.Set(store, paused: false);
+        var done = await RunAll(store, runner, plan.Id);
+        Assert.Equal("completed", done.State);
+        Assert.Equal(6, done.Receipts.Length);
+        Assert.Equal(1, runner.Calls.Count(c => c.Kind == "coding-run"));
+    }
+
+    [Fact]
+    public void HostileOrEmptyRunnerTextIsCleanedNotTurnedIntoAnUnknownOutcome()
+    {
+        var (store, _, plan) = Proposed();
+        Approve(store, plan, "pull-request");
+        var request = store.TakeSealedStep(plan.Id)!;
+        var recorded = store.RecordSealedStep(
+            plan.Id,
+            request.Step,
+            new("done", "   ") { Link = "javascript:alert(1)", Digest = new string('x', 900) }
+        );
+        Assert.Equal("running", recorded.State);
+        var receipt = recorded.Receipts.Single();
+        Assert.Equal("done", receipt.Outcome);
+        Assert.Equal("No summary was reported.", receipt.Summary);
+        Assert.Null(receipt.Link);
+        Assert.True(receipt.Digest!.Length <= 128);
+    }
+
+    [Fact]
+    public void AStepThatTurnsUncertainAfterStopStillAsksTheOwnerToCheck()
+    {
+        var (store, _, plan) = Proposed();
+        var approved = Approve(store, plan, "pull-request");
+        var request = store.TakeSealedStep(plan.Id)!;
+        store.Apply(MeasuredQueueChecks.C("sealed.stop") with { Id = plan.Id, ExpectedVersion = approved.Version });
+        var uncertain = store.RecordSealedStep(
+            plan.Id,
+            request.Step,
+            new("uncertain", "The fictional host timed out.")
+        );
+        Assert.Equal("unknown", uncertain.State);
+        Assert.Contains(Needs(store), n => n.TargetId == plan.Id && n.Title.StartsWith("Check what happened"));
+        Assert.Contains(
+            EmployeeMessages(store, plan),
+            m => m.StartsWith("You stopped “") && m.Contains("did not retry")
+        );
+    }
+
+    [Fact]
+    public void ARetiredEmployeesPlanCannotBeApproved()
+    {
+        var (store, _, plan) = Proposed();
+        var developer = MeasuredQueueChecks.Items<CompanyEmployee>(store, "employees").Single();
+        store.Apply(
+            MeasuredQueueChecks.C("employee.lifecycle") with
+            {
+                Id = developer.Id,
+                ExpectedVersion = developer.Version,
+                Decision = "retire",
+            }
+        );
+        Assert.Contains(
+            "no longer active",
+            Assert.Throws<WorkspaceException>(() => Approve(store, plan, "pull-request")).Message
+        );
+    }
+
+    [Fact]
+    public async Task TheWorkerFencesACompanyItFirstSeesAfterStartingAndSurvivesFaults()
+    {
+        var (store, runner, plan) = Proposed();
+        Approve(store, plan, "pull-request");
+        Assert.NotNull(store.TakeSealedStep(plan.Id));
+        var stores = new System.Collections.Concurrent.ConcurrentQueue<CompanyStore>([
+            new FaultingStoreStandIn(_root).Store,
+        ]);
+        var service = new CompanySealedPlanService(
+            () => [.. stores],
+            runner,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CompanySealedPlanService>.Instance
+        );
+        await service.StartAsync(CancellationToken.None);
+        try
+        {
+            await Task.Delay(700, TestContext.Current.CancellationToken);
+            // A company opened after the worker started, with a step handed out before: recorded as uncertain.
+            stores.Enqueue(store);
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (store.SealedPlan(plan.Id).State != "unknown" && DateTime.UtcNow < deadline)
+                await Task.Delay(100, TestContext.Current.CancellationToken);
+            Assert.Equal("unknown", store.SealedPlan(plan.Id).State);
+            Assert.Empty(runner.Calls);
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+    }
+
+    // A company whose database file has been removed: every round faults, and the worker must carry on.
+    private sealed class FaultingStoreStandIn
+    {
+        public CompanyStore Store { get; }
+
+        public FaultingStoreStandIn(TemporaryRoot root)
+        {
+            var path = Path.Combine(root.Path, "faulting.sqlite");
+            Store = new CompanyStore(
+                path,
+                "owner@example.invalid",
+                CompanyWorkspace.Definitions(),
+                measuredRuntimeIdentity: "x"
+            );
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+            Directory.CreateDirectory(path);
+        }
     }
 
     private sealed class NoRunner : ISealedStepRunner

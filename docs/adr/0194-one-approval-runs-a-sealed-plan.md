@@ -1,6 +1,6 @@
 # 0194. One approval runs a sealed plan
 
-Status: Accepted 2026-11-27 by the owner. Proposed 2026-11-26. Supersedes the proposed [ADR 0193](0193-standing-permissions.md). Builds on
+Status: Accepted 2026-11-27 by the owner, amended by [ADR 0198](0198-the-role-words-and-scopes-a-plan.md). Proposed 2026-11-26. Supersedes the proposed [ADR 0193](0193-standing-permissions.md). Builds on
 [ADR 0012](0012-company-publication.md), [0013](0013-execution-limits-approved-with-the-grant.md),
 [0017](0017-publishing-a-step-from-an-action.md) and [0073](0073-measured-delegation-and-approved-dependencies.md).
 

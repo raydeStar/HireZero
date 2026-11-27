@@ -113,15 +113,19 @@ export function PlanCard({
             const receipt = plan.receipts.filter((r) => r.step === index).at(-1);
             const active = plan.state === "running" && index === plan.next && plan.dispatchTaken;
             const skipped = index > through;
+            // Once a plan has ended, a step it never reached will not run.
+            const ended = !["proposed", "running"].includes(plan.state);
             const state = receipt
               ? receipt.outcome
               : active
                 ? "running"
                 : skipped
                   ? "skipped"
-                  : plan.state === "running" && index === plan.next
-                    ? "next"
-                    : "pending";
+                  : ended
+                    ? "not-started"
+                    : plan.state === "running" && index === plan.next
+                      ? "next"
+                      : "pending";
             const Icon =
               state === "done"
                 ? Check
@@ -131,7 +135,7 @@ export function PlanCard({
                     ? CircleHelp
                     : state === "failed" || state === "outside" || state === "not-sent"
                       ? X
-                      : state === "skipped"
+                      : state === "skipped" || state === "not-started"
                         ? CircleSlash
                         : CircleDot;
             return (
@@ -140,6 +144,7 @@ export function PlanCard({
                 <span>
                   {step.label}
                   {state === "skipped" && <small> · not in this plan</small>}
+                  {state === "not-started" && <small> · not started</small>}
                   {state === "running" && <small> · running now</small>}
                   {receipt && (
                     <small>
@@ -163,8 +168,16 @@ export function PlanCard({
       </section>
       <dl className="co-task-facts co-plan-facts">
         <div>
+          <dt>Repository</dt>
+          <dd>{plan.scope.target}</dd>
+        </div>
+        <div>
           <dt>Scope</dt>
-          <dd>{plan.scope}</dd>
+          <dd>
+            {plan.scope.areas.join(", ")} · at most {plan.scope.maxSize.toLocaleString()} {plan.scope.unit}
+            {!proposed && plan.usedSize > 0 && ` (${plan.usedSize.toLocaleString()} so far)`}
+            <small className="co-plan-rules">{plan.scope.rules}</small>
+          </dd>
         </div>
         <div>
           <dt>Limits</dt>
@@ -227,7 +240,7 @@ export function PlanCard({
               disabled={busy}
               onClick={() => void act("sealed.approve", { digest: plan.digest, decision: endState })}
             >
-              {plan.action}
+              {chosen?.action ?? "Approve"}
             </button>
           ) : (
             <span className="co-muted">Only an owner can approve a plan.</span>

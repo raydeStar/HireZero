@@ -156,7 +156,7 @@ export function MorningBrief({
       {!folded && (
         <div className="co-morning-body">
           {heroPlan && run ? (
-            <PlanCard hero snapshot={snapshot} plan={heroPlan} busy={acting} run={run} />
+            <PlanCard key={heroPlan.id} hero snapshot={snapshot} plan={heroPlan} busy={acting} run={run} />
           ) : hero ? (
             <article className="co-hero" aria-label="Most important now">
               <div className="co-hero-who">

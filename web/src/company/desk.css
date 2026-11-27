@@ -1059,3 +1059,10 @@
   background: none;
   box-shadow: none;
 }
+.co-workspace .co-plan-rules {
+  display: block;
+  color: var(--fe-fg-3);
+}
+.co-plan-step-not-started {
+  color: var(--fe-fg-4);
+}

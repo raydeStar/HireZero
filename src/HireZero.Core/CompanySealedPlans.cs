@@ -6,14 +6,31 @@ namespace HireZero.Core;
 // problem, its evidence, ordered steps of kinds its role declares, the scope, the limits and the end states the owner
 // may choose. One owner approval runs every step in order. Core stores the plan, its approval and a receipt per step,
 // and enforces order, limits, expiry, stop and one attempt per step; it knows nothing about what a step does. The role
-// declares step kinds and checks scope; a runner (an integration) makes each call and reports one outcome.
+// declares step kinds, end states and scope and checks the plan; a runner (an integration) makes each call and
+// reports one outcome. docs/adr/0198 makes the scope structured and has the role, not the proposal, word the choice.
 public sealed record CompanySealedEvidence(string Label, string? Url = null, string? Detail = null);
 
-public sealed record CompanySealedStep(string Kind, string Label);
+// One step: a declared kind, the employee's label for it, and its typed inputs (the role's declared fields).
+public sealed record CompanySealedStep(string Kind, string Label)
+{
+    public Dictionary<string, string> Inputs { get; init; } = [];
+}
 
-// Where the plan ends if the owner chooses this: the last step it includes (Through, zero-based) and what the owner
-// should know before choosing it, for example that they will not see the change before it is merged.
-public sealed record CompanySealedEndState(string Id, string Label, int Through, string Note);
+// Where the plan ends if the owner chooses this, as the role words it: the last step it includes (Through,
+// zero-based), what the owner should know before choosing it, and the yes button's words.
+public sealed record CompanySealedEndState(string Id, string Label, int Through, string Note, string Action);
+
+// What the plan may touch: one target (a repository), areas inside it (path prefixes) and a size limit in the role's
+// unit. Every reported change must stay inside it, or the plan stops.
+public sealed record CompanySealedScope(string Target, string[] Areas, int MaxSize, string Unit, string Rules)
+{
+    public bool Covers(string area) =>
+        !area.Contains("..")
+        && Areas.Any(a =>
+            area.Equals(a.TrimEnd('/'), StringComparison.Ordinal)
+            || area.StartsWith(a.TrimEnd('/') + "/", StringComparison.Ordinal)
+        );
+}
 
 // The whole plan's limits (docs/adr/0013): tokens, seconds and spend in US cents, across every step.
 public sealed record CompanySealedLimits(int Tokens, int Seconds, int SpendCents);
@@ -29,6 +46,10 @@ public sealed record CompanySealedReceipt(int Step, string Kind, string Outcome,
     public int Tokens { get; init; }
     public int Seconds { get; init; }
     public int SpendCents { get; init; }
+
+    // What the step changed, as path-like areas, and the total size of the change so far.
+    public string[] Areas { get; init; } = [];
+    public int Size { get; init; }
 }
 
 public sealed record CompanySealedPlan(
@@ -40,10 +61,9 @@ public sealed record CompanySealedPlan(
     string Change,
     CompanySealedEvidence[] Evidence,
     CompanySealedStep[] Steps,
-    string Scope,
+    CompanySealedScope Scope,
     CompanySealedLimits Limits,
     CompanySealedEndState[] EndStates,
-    string Action,
     string Digest,
     DateTimeOffset ProposedAt,
     DateTimeOffset ExpiresAt,
@@ -82,9 +102,13 @@ public sealed record CompanySealedPlan(
     public int UsedTokens => Receipts.Sum(r => r.Tokens);
     public int UsedSeconds => Receipts.Sum(r => r.Seconds);
     public int UsedSpendCents => Receipts.Sum(r => r.SpendCents);
+
+    // The size of the change so far, as the latest step that measured it reported.
+    public int UsedSize => Receipts.LastOrDefault(r => r.Size > 0)?.Size ?? 0;
 }
 
-// What an employee proposes. The store checks it against the role's declared step kinds and bounds every field.
+// What an employee proposes. The store checks it against the role's declared step kinds, inputs, end states and
+// scope, and bounds every field. EndStates names which of the role's declared end states the plan offers, in order.
 public sealed record SealedPlanProposal(
     string EmployeeId,
     string ThreadId,
@@ -93,10 +117,9 @@ public sealed record SealedPlanProposal(
     string Change,
     CompanySealedEvidence[] Evidence,
     CompanySealedStep[] Steps,
-    string Scope,
+    CompanySealedScope Scope,
     CompanySealedLimits Limits,
-    CompanySealedEndState[] EndStates,
-    string Action
+    string[] EndStates
 )
 {
     public TimeSpan ExpiresIn { get; init; } = TimeSpan.FromDays(3);
@@ -120,6 +143,11 @@ public sealed record SealedStepOutcome(string Outcome, string Summary)
     public int Tokens { get; init; }
     public int Seconds { get; init; }
     public int SpendCents { get; init; }
+
+    // What the step changed (path-like areas inside the plan's target) and the change's total size so far. Core stops
+    // the plan when either goes outside its scope.
+    public string[] Areas { get; init; } = [];
+    public int Size { get; init; }
 
     public static readonly string[] Outcomes = ["done", "failed", "uncertain", "not-sent", "outside"];
 }
@@ -160,10 +188,45 @@ public sealed partial class CompanyStore
                 p.Scope,
                 p.Limits,
                 p.EndStates,
-                p.Action,
                 p.ExpiresAt,
             }
         );
+
+    // A step's inputs are exactly its kind's declared fields, each bounded and within its choices.
+    private static Dictionary<string, string> StepInputs(EmployeeStepKind kind, Dictionary<string, string> inputs)
+    {
+        if (inputs.Count != kind.Fields.Length || kind.Fields.Any(f => !inputs.ContainsKey(f.Id)))
+            throw new WorkspaceException(
+                "The step '" + kind.Name + "' needs exactly: " + string.Join(", ", kind.Fields.Select(f => f.Id)) + ".",
+                422
+            );
+        return kind.Fields.ToDictionary(
+            f => f.Id,
+            f =>
+            {
+                var value = Text(inputs[f.Id], f.MaxLength);
+                if (f.Choices is { } choices && !choices.Contains(value))
+                    throw new WorkspaceException("Choose one of the listed values for " + f.Label + ".", 422);
+                return value;
+            }
+        );
+    }
+
+    // An absolute http(s) address, or null.
+    private static string? WebLink(string? value) =>
+        Uri.TryCreate(value?.Trim(), UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+        && value!.Trim().Length <= 500
+            ? uri.AbsoluteUri
+            : null;
+
+    // Text a runner reports comes from outside systems. It is cleaned and clipped, never refused, so a hostile or
+    // empty summary cannot turn a known outcome into an unknown one.
+    private static string RunnerText(string? value, int max, string fallback)
+    {
+        var text = ContentGuard.Clean(value, max).Text.Trim();
+        return text.Length == 0 ? fallback : text;
+    }
 
     public CompanySealedPlan SealedPlan(string id)
     {
@@ -186,7 +249,9 @@ public sealed partial class CompanyStore
                 var thread = Need<CompanyThread>(db, proposal.ThreadId);
                 if (thread.EmployeeId != employee.Id)
                     throw new WorkspaceException("A plan is proposed in the employee's own conversation.", 422);
-                var kinds = Role(employee.RoleId).Manifest?.StepKinds ?? [];
+                var role = Role(employee.RoleId);
+                var manifest = role.Manifest;
+                var kinds = manifest?.StepKinds ?? [];
                 if (proposal.Steps.Length is 0 or > SealedStepsLimit)
                     throw new WorkspaceException($"A plan has 1 to {SealedStepsLimit} steps.", 422);
                 var unknown = proposal.Steps.FirstOrDefault(s => kinds.All(k => k.Id != s.Kind));
@@ -195,14 +260,71 @@ public sealed partial class CompanyStore
                         "This role does not declare the step kind '" + Text(unknown.Kind, 40) + "'.",
                         422
                     );
+                var steps = proposal
+                    .Steps.Select(s => new CompanySealedStep(s.Kind, Text(s.Label, 200))
+                    {
+                        Inputs = StepInputs(kinds.Single(k => k.Id == s.Kind), s.Inputs),
+                    })
+                    .ToArray();
                 if (proposal.Limits is not { Tokens: > 0, Seconds: > 0, SpendCents: >= 0 })
                     throw new WorkspaceException("A plan needs positive token and time limits.", 422);
+                // The role words each end state; the proposal only chooses which ones it offers.
                 if (
                     proposal.EndStates.Length == 0
-                    || proposal.EndStates.Select(e => e.Id).Distinct().Count() != proposal.EndStates.Length
-                    || proposal.EndStates.Any(e => e.Through < 0 || e.Through >= proposal.Steps.Length)
+                    || proposal.EndStates.Distinct().Count() != proposal.EndStates.Length
                 )
-                    throw new WorkspaceException("Each end state names a distinct id and a step in the plan.", 422);
+                    throw new WorkspaceException("A plan offers at least one distinct end state.", 422);
+                var ends = proposal
+                    .EndStates.Select(id =>
+                    {
+                        var declared =
+                            manifest?.PlanEnds.FirstOrDefault(e => e.Id == id)
+                            ?? throw new WorkspaceException(
+                                "This role does not declare the end state '" + Text(id, 40) + "'.",
+                                422
+                            );
+                        var through = Array.FindLastIndex(steps, s => s.Kind == declared.ThroughKind);
+                        if (through < 0)
+                            throw new WorkspaceException(
+                                "The end state '" + declared.Label + "' needs a step this plan does not have.",
+                                422
+                            );
+                        return new CompanySealedEndState(
+                            declared.Id,
+                            declared.Label,
+                            through,
+                            declared.Note,
+                            declared.Action
+                        );
+                    })
+                    .ToArray();
+                var declaredScope =
+                    manifest?.PlanScope ?? throw new WorkspaceException("This role declares no plan scope.", 422);
+                var areas = proposal.Scope.Areas.Select(a => Text(a, 200)).Distinct().ToArray();
+                if (
+                    areas.Length is 0 or > 20
+                    || areas.Any(a => a.Contains("..") || a.StartsWith('/') || a.Contains('\\'))
+                    || proposal.Scope.MaxSize <= 0
+                    || proposal.Scope.MaxSize > declaredScope.MaxSize
+                )
+                    throw new WorkspaceException(
+                        "A plan names 1 to 20 relative "
+                            + declaredScope.AreaLabel.ToLowerInvariant()
+                            + " and a size of at most "
+                            + declaredScope.MaxSize
+                            + " "
+                            + declaredScope.SizeUnit
+                            + ".",
+                        422
+                    );
+                var scope = new CompanySealedScope(
+                    Text(proposal.Scope.Target, 200),
+                    areas,
+                    proposal.Scope.MaxSize,
+                    declaredScope.SizeUnit,
+                    declaredScope.Rules
+                );
+                role.ValidatePlan?.Invoke(proposal with { Steps = steps, Scope = scope });
                 if (proposal.ExpiresIn <= TimeSpan.Zero || proposal.ExpiresIn > SealedExpiryLimit)
                     throw new WorkspaceException("A plan expires within 14 days.", 422);
                 var now = Clock();
@@ -223,22 +345,20 @@ public sealed partial class CompanyStore
                             .Evidence.Take(12)
                             .Select(e => new CompanySealedEvidence(
                                 Text(e.Label, 200),
-                                e.Url is null ? null : Text(e.Url, 500),
+                                e.Url is null
+                                    ? null
+                                    : WebLink(e.Url)
+                                        ?? throw new WorkspaceException(
+                                            "Evidence links must be http(s) addresses.",
+                                            422
+                                        ),
                                 e.Detail is null ? null : Text(e.Detail, 600)
                             )),
                     ],
-                    [.. proposal.Steps.Select(s => new CompanySealedStep(s.Kind, Text(s.Label, 200)))],
-                    Text(proposal.Scope, 1000),
+                    steps,
+                    scope,
                     proposal.Limits,
-                    [
-                        .. proposal.EndStates.Select(e => new CompanySealedEndState(
-                            Text(e.Id, 40),
-                            Text(e.Label, 120),
-                            e.Through,
-                            Text(e.Note, 400)
-                        )),
-                    ],
-                    Text(proposal.Action, 60),
+                    ends,
                     "",
                     now,
                     now + proposal.ExpiresIn,
@@ -276,7 +396,10 @@ public sealed partial class CompanyStore
         var end = plan.EndStates.FirstOrDefault(e => e.Id == (c.Decision ?? plan.EndStates[0].Id));
         if (end is null)
             throw new WorkspaceException("Choose one of the plan's end states.", 422);
-        var role = Role(Need<CompanyEmployee>(db, plan.EmployeeId).RoleId);
+        var employee = Need<CompanyEmployee>(db, plan.EmployeeId);
+        if (employee.State != "active")
+            throw new WorkspaceException(employee.Name + " is no longer active, so this plan cannot start.", 409);
+        var role = Role(employee.RoleId);
         var missing = plan
             .Steps.Take(end.Through + 1)
             .FirstOrDefault(s => SealedRunner?.Handles(role.Id, s.Kind) != true);
@@ -380,6 +503,10 @@ public sealed partial class CompanyStore
         return plan;
     }
 
+    // A spend limit of zero means no spend at all; any other limit may be reached but not passed.
+    private static bool SpendExhausted(CompanySealedPlan p) =>
+        p.Limits.SpendCents == 0 ? p.UsedSpendCents > 0 : p.UsedSpendCents >= p.Limits.SpendCents;
+
     private void SealedMessage(StoreConnection db, CompanySealedPlan plan, string body) =>
         Message(db, Need<CompanyThread>(db, plan.ThreadId), plan.EmployeeId, Text(body, 2000));
 
@@ -412,6 +539,9 @@ public sealed partial class CompanyStore
                 var plan = Need<CompanySealedPlan>(db, id);
                 if (plan.State != "running" || plan.DispatchTaken || plan.Next > plan.Through)
                     return (SealedStepRequest?)null;
+                // While the company's new work is paused, the next step waits; it starts when work resumes.
+                if (UsagePolicy(db).WorkPaused)
+                    return null;
                 var employee = Need<CompanyEmployee>(db, plan.EmployeeId);
                 string? stop =
                     Find<CompanyMember>(db, plan.ApprovedBy) is not { State: "active", Role: CompanyRoles.Owner }
@@ -419,8 +549,7 @@ public sealed partial class CompanyStore
                     : employee.State != "active" ? employee.Name + " is no longer active."
                     : plan.UsedTokens >= plan.Limits.Tokens ? "It used its whole token limit."
                     : plan.UsedSeconds >= plan.Limits.Seconds ? "It used its whole time limit."
-                    : plan.Limits.SpendCents > 0 && plan.UsedSpendCents >= plan.Limits.SpendCents
-                        ? "It used its whole spend limit."
+                    : SpendExhausted(plan) ? "It used its whole spend limit."
                     : null;
                 if (stop is not null)
                 {
@@ -465,6 +594,7 @@ public sealed partial class CompanyStore
         var plan = Find<CompanySealedPlan>(db, id);
         return plan is { State: "running", DispatchTaken: true }
             && plan.Next == step
+            && !UsagePolicy(db).WorkPaused
             && Find<CompanyMember>(db, plan.ApprovedBy) is { State: "active", Role: CompanyRoles.Owner };
     }
 
@@ -483,19 +613,37 @@ public sealed partial class CompanyStore
                 if (!plan.DispatchTaken || plan.Next != step)
                     throw new WorkspaceException("This step was not handed out or already has its receipt.", 409);
                 var kind = plan.Steps[step];
+                // Nothing was attempted while the company was paused: release the step without a receipt, so it
+                // starts when work resumes. This is not a replay, because nothing was sent.
+                if (outcome.Outcome == "not-sent" && plan.State == "running" && UsagePolicy(db).WorkPaused)
+                {
+                    plan = plan with { DispatchTaken = false, StepStartedAt = null, Version = plan.Version + 1 };
+                    Put(db, plan);
+                    Event(
+                        db,
+                        "sealed.held",
+                        plan.Id,
+                        plan.EmployeeId,
+                        "Step " + (step + 1) + " waits: new work is paused for this company."
+                    );
+                    return plan;
+                }
+                var areas = outcome.Areas.Take(200).Select(a => RunnerText(a, 300, "(unnamed)")).Distinct().ToArray();
                 var receipt = new CompanySealedReceipt(
                     step,
                     kind.Kind,
                     outcome.Outcome,
-                    Text(outcome.Summary, 600),
+                    RunnerText(outcome.Summary, 600, "No summary was reported."),
                     Clock()
                 )
                 {
-                    Link = outcome.Link is null ? null : Text(outcome.Link, 500),
-                    Digest = outcome.Digest is null ? null : Text(outcome.Digest, 128),
+                    Link = WebLink(outcome.Link),
+                    Digest = outcome.Digest is null ? null : RunnerText(outcome.Digest, 128, "unknown"),
                     Tokens = Math.Max(0, outcome.Tokens),
                     Seconds = Math.Max(0, outcome.Seconds),
                     SpendCents = Math.Max(0, outcome.SpendCents),
+                    Areas = areas,
+                    Size = Math.Max(0, outcome.Size),
                 };
                 plan = plan with
                 {
@@ -517,6 +665,21 @@ public sealed partial class CompanyStore
                 // The owner stopped the plan while this step ran: keep the receipt and say what it did.
                 if (plan.State != "running")
                 {
+                    // An uncertain step still needs the owner to check, stopped or not.
+                    if (outcome.Outcome == "uncertain")
+                        return FinishSealed(
+                            db,
+                            plan,
+                            "unknown",
+                            receipt.Summary,
+                            "You stopped “"
+                                + plan.Title
+                                + "”, but I can’t confirm whether "
+                                + label
+                                + " took effect: "
+                                + receipt.Summary
+                                + " I did not retry it. Please check, then tell me what you find."
+                        );
                     Put(db, plan);
                     SealedMessage(
                         db,
@@ -568,10 +731,38 @@ public sealed partial class CompanyStore
                                 + " Steps already taken stay taken."
                         );
                 }
+                // The step succeeded, but code checks what it changed against the approved scope before anything else
+                // runs (docs/adr/0198). Anything outside it stops the plan before the next step, such as a push.
+                var outsideArea = areas.FirstOrDefault(a => !plan.Scope.Covers(a));
+                var outsideScope =
+                    outsideArea is not null ? "it changed " + outsideArea + ", which the plan does not name."
+                    : receipt.Size > plan.Scope.MaxSize
+                        ? "the change grew to "
+                            + receipt.Size
+                            + " "
+                            + plan.Scope.Unit
+                            + ", over the plan's "
+                            + plan.Scope.MaxSize
+                            + "."
+                    : null;
+                if (outsideScope is not null)
+                    return FinishSealed(
+                        db,
+                        plan,
+                        "stopped",
+                        "It went outside the plan's scope: " + outsideScope,
+                        "I stopped “"
+                            + plan.Title
+                            + "” after "
+                            + label
+                            + " because "
+                            + outsideScope
+                            + " Nothing after it ran. I can propose a new plan if you want."
+                    );
                 var over =
                     plan.UsedTokens > plan.Limits.Tokens ? "tokens"
                     : plan.UsedSeconds > plan.Limits.Seconds ? "time"
-                    : plan.Limits.SpendCents > 0 && plan.UsedSpendCents > plan.Limits.SpendCents ? "spend"
+                    : plan.UsedSpendCents > plan.Limits.SpendCents ? "spend"
                     : null;
                 if (plan.Next > plan.Through)
                     return FinishSealed(
@@ -641,6 +832,9 @@ public sealed partial class CompanyStore
     public int ExpireSealedPlans()
     {
         using var db = Open();
+        // Read first: the write lock is taken only when a plan has actually expired.
+        if (!All<CompanySealedPlan>(db).Any(p => p.State == "proposed" && Clock() >= p.ExpiresAt))
+            return 0;
         return Transaction(
             db,
             () =>

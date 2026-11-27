@@ -244,7 +244,7 @@ Proposed and on hold for the owner's review. It assumes the hosted product, wher
 
 | Step | What | Decision | Status |
 | --- | --- | --- | --- |
-| 1 | One approval runs a sealed plan: steps, scope, limits and end state approved once; code checks the bounds before every external call; anything outside the plan stops it. | [ADR 0194](adr/0194-one-approval-runs-a-sealed-plan.md) | Accepted |
+| 1 | One approval runs a sealed plan: steps, scope, limits and end state approved once; code checks the bounds before every external call; anything outside the plan stops it. | [ADR 0194](adr/0194-one-approval-runs-a-sealed-plan.md), amended by [ADR 0198](adr/0198-the-role-words-and-scopes-a-plan.md): the role words the choice and scopes the plan | Accepted; core and plan card built, no live runner yet |
 | 2 | Developer: from a GitHub issue to a pull request. Read-only scoping, a plan card in chat, then branch, sandboxed fix, tests, pull request and optional merge on one yes. | [ADR 0195](adr/0195-from-a-github-issue-to-a-pull-request.md) | Proposed |
 | 3 | Watching between rounds: GitHub issues, the website and analytics first, then Outlook and Teams. Event rounds, at most three a day per employee. | [ADR 0192](adr/0192-employees-watch-connected-sources.md) | Proposed |
 | 4 | Marketing: site fixes as plans. "Add SEO by doing X, Y and Z" becomes a plan against the site's repository, run by the same plan runner, either itself or handed to the Developer. | ADR 0194, plus a Marketing step-kind ADR | Planned |
