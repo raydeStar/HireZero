@@ -342,14 +342,20 @@ public sealed class CompanyTodayTests : IDisposable
                 );
             }
         );
+        // The action reads the real clock in local time, so the day asked for is yesterday by that clock, always
+        // inside the 30-day window.
+        var yesterday = DateOnly
+            .FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.Now, TimeZoneInfo.Local).DateTime)
+            .AddDays(-1)
+            .ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var module = new DeveloperModule();
         var evidence = await module.RunActionAsync(
             CompanySessionBrief.ReadAction,
-            new Dictionary<string, string> { ["day"] = "2026-10-18" },
+            new Dictionary<string, string> { ["day"] = yesterday },
             registry.For(module.Manifest).ReadOnly(),
             Token
         );
-        Assert.Equal(new SessionActivityRequest("2026-10-18", 25), asked);
+        Assert.Equal(new SessionActivityRequest(yesterday, 25), asked);
         Assert.Contains("untrusted text", evidence);
         Assert.Contains("ended on a question", evidence);
         Assert.Contains("4 turn(s), 1 file(s) changed, 6 command(s), 1 failed", evidence);
