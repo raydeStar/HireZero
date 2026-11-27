@@ -80,6 +80,7 @@ export function Inbox({
   onSchedule,
   onMemory,
   onPlan,
+  onSealedPlan,
   onMeeting,
 }: {
   role?: string;
@@ -89,6 +90,7 @@ export function Inbox({
   onSchedule: (id: string) => void;
   onMemory: (id: string) => void;
   onPlan: (id: string) => void;
+  onSealedPlan: (id: string) => void;
   onMeeting: (id: string) => void;
 }) {
   const receiptKey = `hirezero-inbox-receipt-v1:${company() || "local-company"}`;
@@ -182,6 +184,9 @@ export function Inbox({
       else if (item.destination === "plan" && item.targetId) {
         await refresh();
         onPlan(item.targetId);
+      } else if (item.destination === "sealed-plan" && item.targetId) {
+        await refresh();
+        onSealedPlan(item.targetId);
       } else if (item.destination === "meeting" && item.targetId) {
         await refresh();
         onMeeting(item.targetId);
@@ -272,11 +277,13 @@ export function Inbox({
                   <button className="co-primary" onClick={() => void open(item)}>
                     {item.destination === "task"
                       ? "Open result"
-                      : item.destination === "schedule"
-                        ? "Open schedule"
-                        : item.destination === "memory"
-                          ? "Review memory"
-                          : "Review sources"}
+                      : item.destination === "sealed-plan"
+                        ? "Open plan"
+                        : item.destination === "schedule"
+                          ? "Open schedule"
+                          : item.destination === "memory"
+                            ? "Review memory"
+                            : "Review sources"}
                   </button>
                   <button
                     disabled={busy || !!pending}

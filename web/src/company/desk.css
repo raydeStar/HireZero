@@ -1066,3 +1066,40 @@
 .co-plan-step-not-started {
   color: var(--fe-fg-4);
 }
+/* The compact hero plan: where it stands in one line, the rest behind Details (review fix, 2026-11-27). */
+.co-workspace .co-plan-card .co-plan-progress {
+  font-weight: 560;
+  color: var(--fe-fg);
+}
+.co-workspace .co-plan-details {
+  border-top: 1px solid var(--fe-line);
+  padding-top: 8px;
+}
+.co-workspace .co-plan-details > summary {
+  color: var(--fe-accent);
+  font-size: 0.85rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+.co-workspace .co-plan-details[open] {
+  display: grid;
+  gap: 10px;
+}
+.co-workspace .co-plan-details > section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.co-workspace .co-plan-card.co-plan-hero {
+  gap: 8px;
+  padding: 14px 16px;
+}
+.co-workspace .co-plan-hero .co-plan-end {
+  gap: 4px;
+  padding: 8px 10px;
+}
+.co-workspace .co-plan-hero h3 {
+  font-size: 22px;
+}

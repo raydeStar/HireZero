@@ -778,10 +778,18 @@ export function CompanyConversation({
             </p>
           )}
           {taskDrafts.length > 0 && !structured && (
-            <label className="co-composer-target co-task-context">
+            <label
+              className="co-composer-target co-task-context"
+              title={attached.length ? "A message with attachments is sent as a message, not a revision." : undefined}
+            >
               Task context
+              {/* It shows a task only when the message will revise it: a pinned choice, never a guess. Attachments
+                  always send as a message, so the choice is off while there are any. */}
               <select
-                value={aimed ? aimed.task.id : draft.asMessage ? "message" : ""}
+                disabled={attached.length > 0}
+                value={
+                  attached.length ? "message" : draft.pinned && aimed ? aimed.task.id : draft.asMessage ? "message" : ""
+                }
                 onChange={(event) => {
                   const value = event.target.value;
                   update(

@@ -279,6 +279,28 @@ public sealed partial class CompanyStore
             title = category == "completed" ? "Coordinated work is complete" : "A company plan needs approval";
             destination = "plan";
         }
+        // Sealed plans (docs/adr/0194): a plan waiting for its yes, one that needs a check, one that finished, and one
+        // that stopped on its own. The owner's own Stop is not news to them.
+        else if (
+            type is "sealed.proposed" or "sealed.unknown" or "sealed.completed" or "sealed.stopped" or "sealed.failed"
+        )
+        {
+            var plan = Find<CompanySealedPlan>(db, id);
+            if (plan is null || type == "sealed.stopped" && plan.Reason == "Stopped by the owner.")
+                return;
+            // The proposal's own event already names the plan; the others say the plan and why it ended.
+            if (type != "sealed.proposed")
+                text = ContentGuard.Clean(plan.Title, 160).Text + (plan.Reason is { } reason ? ". " + reason : ".");
+            category = type == "sealed.completed" ? "completed" : "attention";
+            title = type switch
+            {
+                "sealed.proposed" => "A plan is waiting for your yes",
+                "sealed.unknown" => "Check what happened in a plan",
+                "sealed.completed" => "A plan finished",
+                _ => "A plan stopped",
+            };
+            destination = "sealed-plan";
+        }
         else if (type is "meeting.outcome_proposed" or "meeting.awaiting_owner" or "meeting.closed")
         {
             var meeting = Find<CompanyMeeting>(db, id);

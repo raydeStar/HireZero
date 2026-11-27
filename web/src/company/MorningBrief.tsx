@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
-import type { Employee, Event, Snapshot, Work } from "./api";
+import type { Employee, Event, SealedPlan, Snapshot, Work } from "./api";
 import { latestStep, taskStateNote } from "./TaskStateNote";
 import { PlanCard } from "./PlanCard";
 import { workGroups, workState, workTitle, type Need } from "./Cockpit";
@@ -39,13 +39,35 @@ export function scorecard(snapshot: Snapshot) {
 }
 
 // What finished or was decided in the last day: results and decisions, not the queue again.
-export function doneSince(snapshot: Snapshot, now: number) {
+type Finished =
+  | { id: string; title: string; outcome: string; at: string; task: Work; plan?: undefined }
+  | { id: string; title: string; outcome: string; at: string; plan: SealedPlan; task?: undefined };
+
+const planOutcomes: Record<string, string> = {
+  completed: "Plan done",
+  stopped: "Plan stopped",
+  failed: "Plan stopped",
+  declined: "Plan declined",
+  checked: "Plan checked",
+};
+
+// What finished or was decided in the last day: results and decisions, not the queue again. Plans count too.
+export function doneSince(snapshot: Snapshot, now: number): Finished[] {
   const times = snapshot.data.taskTimes ?? {};
-  return snapshot.data.tasks
+  const recent = (at?: string | null): at is string => !!at && now - Date.parse(at) < day;
+  const tasks = snapshot.data.tasks
     .filter((t) => (t.kind ?? "work") === "work" && ["completed", "cancelled", "canceled"].includes(t.state))
-    .map((t) => ({ task: t, at: times[t.id]?.updated }))
-    .filter((item) => item.at && now - Date.parse(item.at) < day)
-    .sort((a, b) => Date.parse(b.at!) - Date.parse(a.at!));
+    .map((t) => ({
+      id: t.id,
+      title: workTitle(snapshot, t),
+      outcome: t.state === "completed" ? "Done" : "Declined",
+      at: times[t.id]?.updated ?? "",
+      task: t,
+    }));
+  const plans = (snapshot.data.sealedPlans ?? [])
+    .filter((p) => p.state in planOutcomes)
+    .map((p) => ({ id: p.id, title: p.title, outcome: planOutcomes[p.state]!, at: p.finishedAt ?? "", plan: p }));
+  return [...tasks, ...plans].filter((item) => recent(item.at)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
 // The morning desk (docs/adr/0197, step 3): the employee speaks first. A greeting and one summary line, a hero card
@@ -64,6 +86,7 @@ export function MorningBrief({
   lead,
   onOpenNeed,
   onOpenWork,
+  onOpenPlan,
   onAsk,
   onDashboard,
 }: {
@@ -79,6 +102,7 @@ export function MorningBrief({
   lead: Employee;
   onOpenNeed: (need: Need) => void;
   onOpenWork: (task: Work) => void;
+  onOpenPlan?: (plan: SealedPlan) => void;
   onAsk: (employee: Employee) => void;
   onDashboard: () => void;
 }) {
@@ -255,12 +279,12 @@ export function MorningBrief({
               <h3>Done since yesterday</h3>
               {done.length ? (
                 <ul className="co-done-list">
-                  {done.slice(0, 4).map(({ task, at }) => (
-                    <li key={task.id}>
-                      <button onClick={() => onOpenWork(task)}>
-                        <span>{workTitle(snapshot, task)}</span>
+                  {done.slice(0, 4).map((item) => (
+                    <li key={item.id}>
+                      <button onClick={() => (item.task ? onOpenWork(item.task) : onOpenPlan?.(item.plan))}>
+                        <span>{item.title}</span>
                         <small>
-                          {task.state === "completed" ? "Done" : "Declined"} · {ago(at, now)}
+                          {item.outcome} · {ago(item.at, now)}
                         </small>
                       </button>
                     </li>

@@ -260,6 +260,24 @@ try {
     "one approval runs the plan to its end",
   );
   const done = (await plans()).find((p) => p.id === first.id);
+  // The desk lists the finished plan under Done since yesterday, and the inbox has heard about it.
+  await until(
+    () =>
+      evaluate(
+        `document.querySelector('[aria-label="Done since yesterday"]')?.innerText.includes('Plan done')`,
+      ),
+    "the finished plan is in Done since yesterday",
+  );
+  const inbox = await fetch(url + "/api/company/notifications").then((r) =>
+    r.json(),
+  );
+  assert.ok(
+    inbox.items.some(
+      (i) =>
+        i.notice.title === "A plan finished" && i.notice.targetId === first.id,
+    ),
+    "the inbox says the plan finished",
+  );
   // A finished plan leaves the hero; its card stays in the Developer's conversation, where the rest is checked.
   await send("Page.navigate", {
     url: `${url}/?view=employee&employee=${done.employeeId}&thread=${done.threadId}`,
@@ -361,6 +379,12 @@ try {
         `[...${card(third.id)}.querySelectorAll('button')].some(b=>b.textContent==='Stop')`,
       ),
     "Stop is offered",
+  );
+  assert.ok(
+    await evaluate(
+      `!!document.querySelector('[aria-label="Running plans"] [data-plan-id="${third.id}"]')`,
+    ),
+    "a running plan is under Working on",
   );
   await press(third.id, "Stop");
   await until(
@@ -474,7 +498,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS sealed plans: the plan card in the hero and conversation, one yes to a pull request with milestones, an uncertain step never retried and marked as checked, Stop mid-run, Decline with a reason, no end-state carry-over between plans, and approval from the phone.",
+    "PASS sealed plans: the plan card in the hero and conversation, one yes to a pull request with milestones, an uncertain step never retried and marked as checked, Stop mid-run, Decline with a reason, no end-state carry-over between plans, plans in Working on, Done since yesterday and the inbox, and approval from the phone.",
   );
 } catch (e) {
   await fs.mkdir(path.join(repo, "test-results"), { recursive: true });

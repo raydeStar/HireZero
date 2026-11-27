@@ -214,6 +214,18 @@ export function Desk({
         lead={employee}
         onOpenNeed={onOpenNeed}
         onOpenWork={onOpenWork}
+        onOpenPlan={(plan) =>
+          onOpenNeed({
+            kind: "sealed-plan",
+            title: plan.title,
+            detail: "",
+            employeeId: plan.employeeId,
+            threadId: plan.threadId,
+            targetId: plan.id,
+            key: "sealed-plan:" + plan.id,
+            priority: "normal",
+          })
+        }
         onDashboard={onDashboard}
         onAsk={(person) => {
           if (person.id !== employee.id) {

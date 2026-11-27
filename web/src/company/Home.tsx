@@ -1,6 +1,6 @@
 import { customerView, tokensUsed } from "./audience";
 import { EmployeeAvatar } from "./EmployeeAvatar";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, MessageSquareText } from "lucide-react";
 import type { Employee, Snapshot, Work } from "./api";
 import { workGroups, workState, workTitle, type Need } from "./Cockpit";
@@ -15,17 +15,8 @@ import { GoalStart } from "./GoalStart";
 import { optionalDraftReview, readyDraft, shiftRound } from "./readyDrafts";
 import { isDraftDayLabel } from "./draftCopySections";
 import { OutcomeBox, TeamNote } from "./TeamNote";
-
-export function initials(name: string) {
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]!.toUpperCase())
-      .join("") || "?"
-  );
-}
+// Kept here for existing importers; the helpers live in ./avatar so EmployeeAvatar need not import this page.
+export { avatarStyle, initials } from "./avatar";
 
 // The first line worth reading in a result, for a one-line preview.
 export function firstLine(body: string, max = 140) {
@@ -38,13 +29,6 @@ export function firstLine(body: string, max = 140) {
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\*\*|__|`/g, "");
   return line.length > max ? line.slice(0, max - 1) + "…" : line;
-}
-
-// A steady colour per name, so each employee is recognisable at a glance (UX round 10).
-export function avatarStyle(name: string, fixedHue?: number) {
-  let hue = fixedHue ?? 0;
-  if (fixedHue === undefined) for (const c of name) hue = (hue * 31 + c.charCodeAt(0)) % 360;
-  return { "--hz-hue": String(hue) } as CSSProperties;
 }
 
 // One line on what an employee is doing now (UX round 2), shared with the sidebar since round 10.

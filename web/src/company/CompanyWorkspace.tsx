@@ -1638,6 +1638,21 @@ function CompanyWorkspaceContent({
                 navigate({ ...routeRef.current, tab: "departments", section: "memory", memoryId: id, work: "" })
               }
               onPlan={(id) => navigate({ tab: "plans", selected: "", thread: "", planId: id })}
+              onSealedPlan={(id) => {
+                const plan = snapshot.data.sealedPlans?.find((item) => item.id === id);
+                if (!plan) setTab("home");
+                else
+                  openNeed({
+                    kind: "sealed-plan",
+                    title: plan.title,
+                    detail: "",
+                    employeeId: plan.employeeId,
+                    threadId: plan.threadId,
+                    targetId: plan.id,
+                    key: "sealed-plan:" + plan.id,
+                    priority: "normal",
+                  });
+              }}
               onMeeting={(id) => navigate({ tab: "meetings", selected: "", thread: "", meetingId: id })}
             />
           )}

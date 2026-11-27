@@ -195,6 +195,8 @@ export function Cockpit({
   const visible = (group: PriorityGroup) =>
     priorityItems(full[group], priority[group]).filter((item) => mine(item.employeeId));
   const working = d.tasks.filter((task) => mine(task.employeeId) && inWorkGroup(snapshot, task, "progress"));
+  // Approved plans run here too (docs/adr/0194); they open at their card in the employee's conversation.
+  const runningPlans = (d.sealedPlans ?? []).filter((plan) => plan.state === "running" && mine(plan.employeeId));
   const done = d.tasks
     .filter(
       (task) =>
@@ -374,15 +376,44 @@ export function Cockpit({
       </p>
       <div className="fe-cockpit-body">
         <section
-          className={"fe-cockpit-section fe-working-on" + (working.length ? " active" : "")}
+          className={"fe-cockpit-section fe-working-on" + (working.length || runningPlans.length ? " active" : "")}
           aria-label="Working on"
         >
           <h3>Working on</h3>
-          {working.length ? (
+          {working.length > 0 && (
             <ol className="fe-up-next">{working.map((task, index) => row(asEntry(task), [], index))}</ol>
-          ) : (
-            <p className="fe-cockpit-clear">Nothing is running.</p>
           )}
+          {runningPlans.length > 0 && (
+            <ol className="fe-up-next" aria-label="Running plans">
+              {runningPlans.map((plan) => (
+                <li key={plan.id} data-plan-id={plan.id}>
+                  <button
+                    className="fe-up-next-title"
+                    onClick={() =>
+                      onOpenNeed({
+                        kind: "sealed-plan",
+                        title: plan.title,
+                        detail: "",
+                        employeeId: plan.employeeId,
+                        threadId: plan.threadId,
+                        targetId: plan.id,
+                        key: "sealed-plan:" + plan.id,
+                        priority: "normal",
+                      })
+                    }
+                  >
+                    <span>{plan.title}</span>
+                    <small>
+                      {(everyone ? nameOf(plan.employeeId) + " · " : "") +
+                        `Plan · step ${Math.min(plan.next + 1, plan.through + 1)} of ${plan.through + 1}` +
+                        (d.workControl?.paused ? " · paused" : "")}
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          {!working.length && !runningPlans.length && <p className="fe-cockpit-clear">Nothing is running.</p>}
         </section>
         <section className="fe-cockpit-section" aria-label="Up next">
           {sectionHeader("next", "Up next", next.length)}

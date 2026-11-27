@@ -26,11 +26,11 @@ const stateLabels: Record<string, [string, string]> = {
   expired: ["Expired", "stopped"],
 };
 
-export const planNeedsOwner = (plan: SealedPlan) => plan.state === "proposed" || plan.state === "unknown";
-
 // The plan card (docs/adr/0194, docs/adr/0197 step 7). Before the yes: the problem and evidence, the steps, the scope
 // and limits, the end state to choose and one button worded as the action. After it: each step's receipt as it
 // arrives, what the plan has used, Stop while it runs, and why it ended. The milestones also arrive as messages.
+// As the desk's hero it is compact: the problem, where it stands, the choice and the buttons, with the rest one click
+// away, so the yes is in view without scrolling.
 export function PlanCard({
   snapshot,
   plan,
@@ -56,6 +56,17 @@ export function PlanCard({
   const chosen = plan.endStates.find((e) => e.id === (proposed ? endState : plan.endState));
   const through = proposed ? (chosen?.through ?? plan.steps.length - 1) : plan.through;
   const [label, tone] = stateLabels[expired ? "expired" : plan.state] ?? [plan.state, "stopped"];
+  const paused = plan.state === "running" && !!snapshot.data.workControl?.paused;
+  const done = plan.receipts.filter((r) => r.outcome === "done").length;
+  const progress =
+    plan.state === "running"
+      ? `Step ${Math.min(plan.next + 1, through + 1)} of ${through + 1}: ${plan.steps[plan.next]?.label ?? ""}` +
+        (plan.dispatchTaken ? " · running now" : paused ? " · waiting" : "")
+      : plan.state === "completed"
+        ? `All ${done} steps done.`
+        : !proposed
+          ? `${done} of ${through + 1} steps done.`
+          : "";
   const act = async (action: string, fields: Record<string, unknown>) => {
     setError("");
     try {
@@ -64,48 +75,31 @@ export function PlanCard({
       setError((failure as Error).message);
     }
   };
-  return (
-    <article
-      className={"co-plan-card" + (hero ? " co-plan-hero" : "") + " co-plan-" + plan.state}
-      aria-label={"Plan: " + plan.title}
-      data-plan-id={plan.id}
-    >
-      <header className="co-plan-head">
-        <EmployeeAvatar name={employee?.name ?? "Former employee"} roleId={employee?.roleId} />
-        <span>
-          {employee?.name ?? "Former employee"} · plan
-          <span className={"co-state-chip co-state-" + tone}>{label}</span>
-        </span>
-      </header>
-      <h3>{plan.title}</h3>
-      <p>{plan.problem}</p>
-      {!hero || proposed ? (
-        <>
-          <section aria-label="The change">
-            <h4>The change</h4>
-            <p>{plan.change}</p>
-          </section>
-          {plan.evidence.length > 0 && (
-            <section aria-label="Evidence">
-              <h4>Evidence</h4>
-              <ul className="co-plan-evidence">
-                {plan.evidence.map((item, index) => (
-                  <li key={index}>
-                    {item.url ? (
-                      <a href={item.url} target="_blank" rel="noreferrer noopener">
-                        {item.label} <ExternalLink size={12} aria-hidden="true" />
-                      </a>
-                    ) : (
-                      item.label
-                    )}
-                    {item.detail && <small> · {item.detail}</small>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
-      ) : null}
+  const details = (
+    <>
+      <section aria-label="The change">
+        <h4>The change</h4>
+        <p>{plan.change}</p>
+      </section>
+      {plan.evidence.length > 0 && (
+        <section aria-label="Evidence">
+          <h4>Evidence</h4>
+          <ul className="co-plan-evidence">
+            {plan.evidence.map((item, index) => (
+              <li key={index}>
+                {item.url ? (
+                  <a href={item.url} target="_blank" rel="noreferrer noopener">
+                    {item.label} <ExternalLink size={12} aria-hidden="true" />
+                  </a>
+                ) : (
+                  item.label
+                )}
+                {item.detail && <small> · {item.detail}</small>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section aria-label="Steps">
         <h4>Steps</h4>
         <ol className="co-plan-steps">
@@ -197,6 +191,30 @@ export function PlanCard({
           </div>
         )}
       </dl>
+    </>
+  );
+  return (
+    <article
+      className={"co-plan-card" + (hero ? " co-plan-hero" : "") + " co-plan-" + plan.state}
+      aria-label={"Plan: " + plan.title}
+      data-plan-id={plan.id}
+    >
+      <header className="co-plan-head">
+        <EmployeeAvatar name={employee?.name ?? "Former employee"} roleId={employee?.roleId} />
+        <span>
+          {employee?.name ?? "Former employee"} · plan
+          <span className={"co-state-chip co-state-" + tone}>{label}</span>
+        </span>
+      </header>
+      <h3>{plan.title}</h3>
+      <p>{plan.problem}</p>
+      {hero && progress && <p className="co-plan-progress">{progress}</p>}
+      {paused && (
+        <p className="co-state-note co-state-note-waiting">
+          New work is paused for this company. The next step waits until an owner resumes it in Companies.
+        </p>
+      )}
+      {!hero && details}
       {proposed && !expired && (
         <fieldset className="co-plan-end" disabled={busy || !canManage}>
           <legend>When it’s done</legend>
@@ -286,6 +304,12 @@ export function PlanCard({
           </button>
           <span className="co-muted">Steps already taken stay taken; the next one won’t start.</span>
         </div>
+      )}
+      {hero && (
+        <details className="co-plan-details">
+          <summary>{proposed ? "The change, evidence, steps and scope" : "Steps, receipts and scope"}</summary>
+          {details}
+        </details>
       )}
     </article>
   );

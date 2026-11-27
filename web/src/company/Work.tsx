@@ -209,10 +209,9 @@ export function WorkWindow({
     ? snapshot.data.artifacts.find((item) => item.id === task.revision?.artifactId)
     : undefined;
   const state = workState(snapshot, task);
-  // A connection this work asked for and does not have yet: Evidence says so instead of staying empty.
-  const missing = snapshot.data.connections?.find(
-    (item) => item.state === "open" && (item.taskId === task.id || (!item.taskId && item.threadId === task.threadId)),
-  );
+  // A connection this work asked for and does not have yet: Evidence says so instead of staying empty. Only a request
+  // made for this task counts; a conversation's request shows as a Connect card in that conversation.
+  const missing = snapshot.data.connections?.find((item) => item.state === "open" && item.taskId === task.id);
   const times = snapshot.data.taskTimes?.[task.id];
   const usage = (snapshot.data.measured ?? [])
     .filter((item) => item.taskId === task.id && item.usage)

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { roleIdentity } from "../roles/company";
-import { avatarStyle, initials } from "./Home";
+import { avatarStyle, initials } from "./avatar";
 
 // An employee's face in the interface (docs/adr/0197): their role's glyph on their role's color, or their initials on a
 // color from their name when the role declares no identity.

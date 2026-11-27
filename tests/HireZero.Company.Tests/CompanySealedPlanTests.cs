@@ -181,6 +181,10 @@ public sealed class CompanySealedPlanTests : IDisposable
             m => m.StartsWith("Done: “") && m.Contains("https://example.invalid/crane-shop/pull/7")
         );
         Assert.Equal(runner.TokensPerStep * 8, done.UsedTokens);
+        // The inbox hears about the plan waiting and the plan finishing, and each opens the plan.
+        var notices = store.Inbox("owner@example.invalid").Items.Select(i => i.Notice).ToArray();
+        Assert.Contains(notices, n => n.Title == "A plan is waiting for your yes" && n.TargetId == plan.Id);
+        Assert.Contains(notices, n => n.Title == "A plan finished" && n.Destination == "sealed-plan");
         Assert.False(await new CompanySealedPlanRunner(store, runner).RunNextAsync(plan.Id, CancellationToken.None));
     }
 
@@ -258,6 +262,11 @@ public sealed class CompanySealedPlanTests : IDisposable
         Assert.Equal(2, reported.Receipts.Length);
         Assert.Null(store.TakeSealedStep(plan.Id));
         Assert.Contains(EmployeeMessages(store, plan), m => m.StartsWith("Stopped as you asked. 1 of 7 steps"));
+        // The owner's own Stop is not news to them.
+        Assert.DoesNotContain(
+            store.Inbox("owner@example.invalid").Items,
+            i => i.Notice.Title == "A plan stopped" && i.Notice.TargetId == plan.Id
+        );
     }
 
     [Fact]

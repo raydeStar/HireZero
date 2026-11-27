@@ -745,11 +745,29 @@ public sealed partial class CompanyStore
         + (employee.SuccessMeasure is { } measure ? "\nSuccess measure: " + measure : "");
 
     // Numbers only grow and are never reused. A company that had tasks before numbering continues after their count.
+    // Read with two aggregates, not by decoding every task.
     private int NextTaskNumber(StoreConnection db)
     {
-        var tasks = All<CompanyTask>(db);
-        return Math.Max(tasks.Select(t => t.Number).DefaultIfEmpty(0).Max(), tasks.Length) + 1;
+        var highest = Scalar(
+            db,
+            "SELECT MAX(CAST(json_extract(payload,'$.number') AS INTEGER)) FROM co_tasks WHERE company_id=$0",
+            CompanyId
+        );
+        var count = Scalar(
+            db,
+            "SELECT COUNT(*) FROM co_tasks WHERE company_id=$0 AND COALESCE(json_extract(payload,'$.kind'),'work') IN ('work','action')",
+            CompanyId
+        );
+        return Math.Max(
+                string.IsNullOrEmpty(highest)
+                    ? 0
+                    : int.Parse(highest, System.Globalization.CultureInfo.InvariantCulture),
+                int.Parse(count ?? "0", System.Globalization.CultureInfo.InvariantCulture)
+            ) + 1;
     }
+
+    // Work the owner sees in the queue gets a short number; chat replies and internal context drafts do not.
+    private static bool Numbered(string kind) => kind is "work" or ActionKind;
 
     private CompanyTask NewTask(
         StoreConnection db,
@@ -818,7 +836,7 @@ public sealed partial class CompanyStore
                 .LastOrDefault(k => k.DepartmentId is null && k.State == "approved")
                 ?.Id,
             RoleScope: EmployeeRoleScope(e),
-            Number: NextTaskNumber(db)
+            Number: Numbered(kind) ? NextTaskNumber(db) : 0
         );
         var execution = Role(e.RoleId).ExecutionSkills.Contains(skill);
         // Actions never call a model, so they carry no route.
