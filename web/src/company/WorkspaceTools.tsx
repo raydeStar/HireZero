@@ -46,6 +46,7 @@ export function WorkspaceTools({
   onEmployee,
   onWork,
   onShortcuts,
+  extra = [],
   onClose,
 }: {
   snapshot: Snapshot;
@@ -55,6 +56,8 @@ export function WorkspaceTools({
   onEmployee: (employee: Employee, destination: "chat" | "dashboard" | "settings") => void;
   onWork: (task: Work) => void;
   onShortcuts: () => void;
+  // Further entries the workspace offers here, such as switching the desk's layout.
+  extra?: { id: string; label: string; words?: string; run: () => void }[];
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -84,6 +87,7 @@ export function WorkspaceTools({
         run: () => onSection(key),
       })),
       { id: "shortcuts", group: "Workspace tools", label: "Keyboard shortcuts", words: "keys help", run: onShortcuts },
+      ...extra.map((tool): Tool => ({ ...tool, group: "Workspace tools" })),
       ...d.employees
         .filter((e) => e.state !== "retired")
         .flatMap((e): Tool[] => [
@@ -113,7 +117,7 @@ export function WorkspaceTools({
           },
         ]),
     ];
-  }, [d.employees, sections, onEmployee, onPlace, onSection, onShortcuts]);
+  }, [d.employees, sections, onEmployee, onPlace, onSection, onShortcuts, extra]);
   const needle = query.trim().toLowerCase();
   const shown = needle
     ? [

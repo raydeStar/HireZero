@@ -43,7 +43,9 @@ function fresh(
   const setup = businessSetup(snapshot, role);
   return {
     role,
-    name: defaults?.suggestedName || defaults?.name || "",
+    // The owner names an employee; none is picked for them. Until they do, the employee is called by the role title,
+    // and is shown as just the role (docs/adr/0199-the-stream-desk-and-item-reader.md).
+    name: defaults?.suggestedTitle || module?.name || defaults?.name || "",
     departmentId: "new",
     departmentName: defaults?.department || "",
     responsibility: setup?.responsibility || defaults?.responsibility || "",
@@ -555,13 +557,21 @@ export function HireOnboarding({
                 value={draft.name}
                 onChange={(e) => change({ ...draft, name: e.target.value })}
               />
+              <small>Call them anything you like. Left as the role, they are shown by their role alone.</small>
             </label>
             <label>
               Role title
               <input
                 maxLength={100}
                 value={draft.roleTitle}
-                onChange={(e) => change({ ...draft, roleTitle: e.target.value })}
+                onChange={(e) =>
+                  // A name still left as the role follows the title as it is typed.
+                  change({
+                    ...draft,
+                    roleTitle: e.target.value,
+                    name: !person && draft.name === draft.roleTitle ? e.target.value : draft.name,
+                  })
+                }
               />
             </label>
             <label>

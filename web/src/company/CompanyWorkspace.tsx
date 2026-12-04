@@ -49,6 +49,8 @@ import {
 import { Home, isWorking, teamStatus } from "./Home";
 import { LiveStrip } from "./LiveStrip";
 import { Desk, deskReady, deskThread } from "./Desk";
+import { StreamDesk } from "./StreamDesk";
+import { employeeLabel } from "./voice";
 import { goalStartUnfinished, startedWork } from "./GoalStart";
 import { BusinessBrief } from "./BusinessBrief";
 import { Documents } from "./Documents";
@@ -73,6 +75,7 @@ import "./refresh.css";
 import "./studio.css";
 import "./employeeWorkspace.css";
 import "./desk.css";
+import "./stream.css";
 import { employeeState, humanize, roleName, taskState } from "./labels";
 // A conversation's mode (Chat or Work) and its open work are part of the address (docs/adr/0040-the-muse-layout.md).
 const hubSections = [
@@ -387,7 +390,11 @@ function CompanyWorkspaceContent({
     if (!open) requestAnimationFrame(() => queueToggle.current?.focus());
   }
   const queueToggle = useRef<HTMLButtonElement>(null);
-  const docked = roomy && cockpitOpen;
+  // The stream shell (docs/adr/0199): one sidebar, the desk as a stream, and the queue opened on request instead of
+  // docked. Off until its item reader lands; Workspace tools switch it, and the choice stays with this browser.
+  const [deskStyle, setDeskStyle] = useState(() => preference<"classic" | "stream">("desk-style", "classic"));
+  const stream = deskStyle === "stream";
+  const docked = roomy && cockpitOpen && !stream;
   const [outcomeRequest, setOutcomeRequest] = useState(0);
   // Home opens on the lead employee's conversation (the desk) once work has begun; the overview is one click away.
   // The view is chosen on arrival, never while the owner is on Home: a goal started from the overview creates its
@@ -776,6 +783,13 @@ function CompanyWorkspaceContent({
       )}
     </fieldset>
   );
+  // An employee the owner left unnamed is called by the role, so the role is not said twice (docs/adr/0199).
+  const roleOf = (e: Employee) => e.roleTitle || roleName(d.roles, e.roleId);
+  const roleUnlessNamed = (e: Employee) => employeeLabel(e.name, roleOf(e)).also && roleOf(e);
+  const namedAs = (e: Employee) => {
+    const { lead, also } = employeeLabel(e.name, roleOf(e));
+    return also ? also + " · " + lead : lead;
+  };
   // The guide keeps one place in the page so a hire in progress is never remounted; the team moves around it.
   const teamCards = d.employees.length > 0 && (
     <section className="co-team" aria-label="Your team">
@@ -788,9 +802,11 @@ function CompanyWorkspaceContent({
                 <i className={"co-presence " + e.state} />
               </EmployeeAvatar>
               <span className="co-person-text">
-                <b>{e.name}</b>
+                <b>{stream ? employeeLabel(e.name, roleOf(e)).lead : e.name}</b>
                 <small>
-                  {e.roleTitle || roleName(snapshot.data.roles, e.roleId)} · {employeeState(e.state)}
+                  {[stream ? employeeLabel(e.name, roleOf(e)).also : roleUnlessNamed(e), employeeState(e.state)]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </small>
               </span>
             </header>
@@ -1005,7 +1021,10 @@ function CompanyWorkspaceContent({
   return (
     <div
       className={
-        "fe-app dev-app co-app co-workspace" + (docked ? " with-cockpit" : "") + (compactTeam ? " co-team-compact" : "")
+        "fe-app dev-app co-app co-workspace" +
+        (docked ? " with-cockpit" : "") +
+        (compactTeam ? " co-team-compact" : "") +
+        (stream ? " hz-stream" : "")
       }
       style={{ "--fe-cockpit-w": cockpitWidth + "px" } as CSSProperties}
     >
@@ -1078,52 +1097,58 @@ function CompanyWorkspaceContent({
             <Building2 size={15} />
           </span>
           <span className="co-person-text">
-            <b>Company Desk</b>
+            <b>{stream ? "Desk" : "Company Desk"}</b>
           </span>
+          {stream && !needsError && needs.length > 0 && <span className="hz-nav-count">{needs.length}</span>}
         </button>
-        <button
-          className="co-list co-person"
-          aria-current={tab === "company" && mode === "chat" ? "page" : undefined}
-          aria-label="Company conversation"
-          title="Company conversation"
-          onClick={() => setTab("company")}
-        >
-          <span className="co-avatar co-avatar-company" aria-hidden="true">
-            <MessageSquareText size={14} />
-          </span>
-          <span className="co-person-text">
-            <b>Company conversation</b>
-            <small>Notes and company updates</small>
-          </span>
-        </button>
-        <button
-          className="co-list co-person"
-          aria-current={tab === "company" && mode === "work" ? "page" : undefined}
-          aria-label="Team work"
-          title="Team work"
-          onClick={() => navigate({ tab: "company", selected: "", thread: "", mode: "work" })}
-        >
-          <span className="co-avatar co-avatar-company" aria-hidden="true">
-            <ClipboardList size={15} />
-          </span>
-          <span className="co-person-text">
-            <b>Team work</b>
-          </span>
-        </button>
-        <button
-          className="co-list co-person"
-          aria-current={tab === "dashboard" ? "page" : undefined}
-          aria-label="Company dashboard"
-          title="Company dashboard"
-          onClick={() => setTab("dashboard")}
-        >
-          <span className="co-avatar co-avatar-company" aria-hidden="true">
-            <LayoutDashboard size={15} />
-          </span>
-          <span className="co-person-text">
-            <b>Dashboard</b>
-          </span>
-        </button>
+        {/* In the stream shell these three sit in the Company group below the team. */}
+        {!stream && (
+          <>
+            <button
+              className="co-list co-person"
+              aria-current={tab === "company" && mode === "chat" ? "page" : undefined}
+              aria-label="Company conversation"
+              title="Company conversation"
+              onClick={() => setTab("company")}
+            >
+              <span className="co-avatar co-avatar-company" aria-hidden="true">
+                <MessageSquareText size={14} />
+              </span>
+              <span className="co-person-text">
+                <b>Company conversation</b>
+                <small>Notes and company updates</small>
+              </span>
+            </button>
+            <button
+              className="co-list co-person"
+              aria-current={tab === "company" && mode === "work" ? "page" : undefined}
+              aria-label="Team work"
+              title="Team work"
+              onClick={() => navigate({ tab: "company", selected: "", thread: "", mode: "work" })}
+            >
+              <span className="co-avatar co-avatar-company" aria-hidden="true">
+                <ClipboardList size={15} />
+              </span>
+              <span className="co-person-text">
+                <b>Team work</b>
+              </span>
+            </button>
+            <button
+              className="co-list co-person"
+              aria-current={tab === "dashboard" ? "page" : undefined}
+              aria-label="Company dashboard"
+              title="Company dashboard"
+              onClick={() => setTab("dashboard")}
+            >
+              <span className="co-avatar co-avatar-company" aria-hidden="true">
+                <LayoutDashboard size={15} />
+              </span>
+              <span className="co-person-text">
+                <b>Dashboard</b>
+              </span>
+            </button>
+          </>
+        )}
         <div className="co-team-label">
           <h3>Your team</h3>
           {canManage && (
@@ -1143,21 +1168,37 @@ function CompanyWorkspaceContent({
               <button
                 className="co-list co-person"
                 aria-current={tab === "employee" && person.id === selected ? "page" : undefined}
-                title={person.name + " · " + (person.roleTitle || roleName(d.roles, person.roleId))}
-                aria-label={person.name + " · " + (person.roleTitle || roleName(d.roles, person.roleId))}
+                title={namedAs(person)}
+                aria-label={namedAs(person)}
                 onClick={() => chooseEmployee(person)}
               >
                 <EmployeeAvatar name={person.name} roleId={person.roleId}>
                   <i className={"co-presence " + person.state + (isWorking(snapshot, person) ? " working" : "")} />
                 </EmployeeAvatar>
-                <span className="co-person-text">
-                  <b>{person.name}</b>
-                  {/* What they are doing now, not only whether they are active (UX round 10). */}
-                  <small>
-                    {person.roleTitle || roleName(snapshot.data.roles, person.roleId)} ·{" "}
-                    {teamStatus(snapshot, needs, person, canWork)}
-                  </small>
-                </span>
+                {stream ? (
+                  // The role leads; the name follows only when the owner gave one (docs/adr/0199).
+                  <span className="co-person-text">
+                    <b>{employeeLabel(person.name, person.roleTitle || roleName(d.roles, person.roleId)).lead}</b>
+                    <small>
+                      {[
+                        employeeLabel(person.name, person.roleTitle || roleName(d.roles, person.roleId)).also,
+                        teamStatus(snapshot, needs, person, canWork),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  </span>
+                ) : (
+                  <span className="co-person-text">
+                    <b>{person.name}</b>
+                    {/* What they are doing now, not only whether they are active (UX round 10). */}
+                    <small>
+                      {[roleUnlessNamed(person), teamStatus(snapshot, needs, person, canWork)]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  </span>
+                )}
               </button>
               {tab === "employee" && person.id === selected && (
                 <button
@@ -1199,6 +1240,74 @@ function CompanyWorkspaceContent({
               : "Your team shows up here once an owner adds the first employee."}
           </p>
         )}
+        {stream && (
+          // The stream shell has one navigation. Everything the icon rail and the old sidebar rows opened is listed
+          // here by name, so nothing is reachable only by search (docs/adr/0199).
+          <nav className="hz-nav-group" aria-label="Company">
+            <h3 className="hz-nav-label">Company</h3>
+            <button
+              className="hz-nav"
+              title="Company conversation"
+              aria-current={tab === "company" && mode === "chat" ? "page" : undefined}
+              onClick={() => setTab("company")}
+            >
+              <MessageSquareText size={17} aria-hidden="true" />
+              Company conversation
+            </button>
+            <button
+              className="hz-nav"
+              title="Team work"
+              aria-current={tab === "company" && mode === "work" ? "page" : undefined}
+              onClick={() => navigate({ tab: "company", selected: "", thread: "", mode: "work" })}
+            >
+              <ClipboardList size={17} aria-hidden="true" />
+              Team work
+            </button>
+            <button
+              className="hz-nav"
+              title="Dashboard"
+              aria-current={tab === "dashboard" ? "page" : undefined}
+              onClick={() => setTab("dashboard")}
+            >
+              <LayoutDashboard size={17} aria-hidden="true" />
+              Dashboard
+            </button>
+            {navigation
+              .filter(([view]) => view !== "home")
+              .filter(([view]) => !["plans", "meetings"].includes(view) || teamWorkspace || tab === view)
+              .map(([view, label, Icon]) => (
+                <button
+                  className="hz-nav"
+                  title={view === "departments" ? "Wiki" : label}
+                  aria-current={tab === view && !inSettings ? "page" : undefined}
+                  onClick={() => (view === "departments" ? openHub("business") : setTab(view))}
+                  key={view}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  {view === "departments" ? "Wiki" : label}
+                </button>
+              ))}
+            <button
+              className="hz-nav"
+              title="Settings"
+              aria-current={inSettings ? "page" : undefined}
+              onClick={() => openHub("integrations")}
+            >
+              <Settings size={17} aria-hidden="true" />
+              Settings
+            </button>
+            <button
+              className="hz-nav hz-nav-more"
+              title="Find anything (Ctrl K)"
+              aria-haspopup="dialog"
+              onClick={() => setTools(true)}
+            >
+              <Search size={17} aria-hidden="true" />
+              <span className="hz-nav-text">Find anything</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+          </nav>
+        )}
         {/* Clear actions at the foot of the sidebar (UX audit, 2026-10-20). */}
         <div className="co-sidebar-foot">
           {canManage && (
@@ -1217,7 +1326,7 @@ function CompanyWorkspaceContent({
           />
         </div>
       </aside>
-      <main className={"co-main fe-main" + (chat ? " co-chat-main" : "")}>
+      <main className={"co-main fe-main" + (chat ? " co-chat-main" : "") + (desk && stream ? " hz-home" : "")}>
         {snapshot.capabilities.signupCompany && <JoinedCompanyNotice role={memberRole} />}
         {snapshot.capabilities.freeAllowance && <FreeAllowance {...snapshot.capabilities.freeAllowance} />}
         <header className="fe-topbar">
@@ -1262,7 +1371,7 @@ function CompanyWorkspaceContent({
                         employee.roleTitle || roleName(d.roles, employee.roleId),
                         d.departments.find((x) => x.id === employee.departmentId)?.name,
                       ]
-                        .filter((name, i, all) => name && all.indexOf(name) === i)
+                        .filter((name, i, all) => name && name !== employee.name && all.indexOf(name) === i)
                         .join(" · ")
                     : ""}
               </small>
@@ -1328,7 +1437,7 @@ function CompanyWorkspaceContent({
                 (readyCount ? ", " + readyCount + " drafts ready" : "")
               }
               title="Work queue"
-              onClick={() => (roomy ? showCockpit(true) : setSheet(true))}
+              onClick={() => (roomy && !stream ? showCockpit(true) : setSheet(true))}
             >
               <PanelRightOpen size={17} />
               <span className="co-queue-button-text">Queue</span>
@@ -1374,7 +1483,34 @@ function CompanyWorkspaceContent({
               )}
             </div>
           )}
-          {desk && (
+          {desk && stream && (
+            <StreamDesk
+              snapshot={snapshot}
+              events={events}
+              needs={needs}
+              needsError={needsError}
+              needsLoading={needsLoading}
+              onRetryNeeds={retryNeeds}
+              busy={busy}
+              updateDraft={updateDraft}
+              run={run}
+              refresh={refresh}
+              onOpenWork={(task) => openWork(task)}
+              onOpenNeed={openNeed}
+              onOpenConversation={openConversation}
+              onOverview={() => showHomeView("overview")}
+              onNewOutcome={
+                canManage
+                  ? () => {
+                      showHomeView("overview");
+                      setOutcomeRequest((n) => n + 1);
+                    }
+                  : undefined
+              }
+              onDashboard={() => setTab("dashboard")}
+            />
+          )}
+          {desk && !stream && (
             <Desk
               snapshot={snapshot}
               events={events}
@@ -2459,6 +2595,24 @@ function CompanyWorkspaceContent({
           onEmployee={(person, destination) => employeeDestination(person, destination)}
           onWork={(task) => openWork(task)}
           onShortcuts={() => setHelp(true)}
+          extra={[
+            {
+              id: "desk-style",
+              label: stream ? "Use the classic desk" : "Try the new desk",
+              words: "layout redesign stream classic look appearance sidebar",
+              run: () => {
+                const next = stream ? "classic" : "stream";
+                savePreference("desk-style", next);
+                setDeskStyle(next);
+              },
+            },
+            {
+              id: "queue",
+              label: "Work queue",
+              words: "queue up next needs you drafts reorder",
+              run: () => (roomy && !stream ? showCockpit(true) : setSheet(true)),
+            },
+          ]}
           onClose={() => setTools(false)}
         />
       )}
