@@ -21,7 +21,8 @@ public sealed partial class CompanyStore
                 || string.IsNullOrWhiteSpace(file.Name)
                 || file.Name.Length > 160
                 || file.Name.IndexOfAny(['/', '\\', ':']) >= 0
-                || file.Kind is not ("document" or "image-ocr")
+                // A stats-chart is the numbers of one Stats chart the owner asked about (docs/adr/0203).
+                || file.Kind is not ("document" or "image-ocr" or "stats-chart")
             )
                 throw new WorkspaceException(
                     "Use a filename without a folder path and a supported attachment type.",

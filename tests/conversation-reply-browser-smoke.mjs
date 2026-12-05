@@ -12,6 +12,8 @@ import {
   pageDiagnosis,
   pageIdle,
   waiter,
+  queueClose,
+  queueOpen,
 } from "./browser-smoke-wait.mjs";
 const repo = path.resolve(import.meta.dirname, "..");
 const temporary = await fs.mkdtemp(
@@ -288,7 +290,8 @@ try {
     await until(
       () =>
         evaluate(
-          "[...document.querySelectorAll('.co-cockpit [aria-label=\"Needs you\"] .fe-up-next-title')].some(b=>b.textContent.includes('authorize a reply'))",
+          queueOpen +
+            ",[...document.querySelectorAll('.co-cockpit [aria-label=\"Needs you\"] .fe-up-next-title')].some(b=>b.textContent.includes('authorize a reply'))",
         ),
       "prepared reply waits on owner in cockpit",
     );
@@ -688,10 +691,12 @@ try {
   await until(
     () =>
       evaluate(
-        "document.querySelectorAll('.co-cockpit [aria-label=\"Working on\"] .fe-up-next-title').length===1&&!document.querySelector('.co-cockpit [aria-label=\"Needs you\"]').textContent.includes('authorize a reply')",
+        queueOpen +
+          ",document.querySelectorAll('.co-cockpit [aria-label=\"Working on\"] .fe-up-next-title').length===1&&!(document.querySelector('.co-cockpit [aria-label=\"Needs you\"]')?.textContent ?? '').includes('authorize a reply')",
       ),
     "authorized pending reply moves from Needs you to Working on",
   );
+  await evaluate(queueClose);
   await click("Stop reply", { idle: false });
   await until(
     async () => (await dashboard()).data.tasks[4].state === "canceled",

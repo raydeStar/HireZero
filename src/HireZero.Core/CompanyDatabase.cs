@@ -69,6 +69,9 @@ public sealed partial class CompanyStore
         [typeof(CompanyMemoryAnalysis)] = "co_memory_analyses",
         [typeof(CompanyDecision)] = "co_decisions",
         [typeof(CompanyReading)] = "co_readings",
+        [typeof(CompanyDashboard)] = "co_dashboards",
+        [typeof(CompanyStatsProposal)] = "co_stats_proposals",
+        [typeof(CompanyTrackedNumber)] = "co_tracked_numbers",
         [typeof(CompanySealedPlan)] = "co_sealed_plans",
         [typeof(CompanyTaskCostReview)] = "co_task_cost_reviews",
         [typeof(CompanyUsagePolicy)] = "co_usage_policy",
@@ -178,6 +181,12 @@ public sealed partial class CompanyStore
                     InvitationSchema,
                     // One approval runs a sealed plan (docs/adr/0194).
                     SealedSchema,
+                    // Stats charts saved in the company (docs/adr/0200).
+                    DashboardSchema,
+                    // Stats changes suggested in a reply (docs/adr/0201).
+                    StatsProposalSchema,
+                    // Numbers a Stats page tracks (docs/adr/0202).
+                    TrackedNumberSchema,
                 ];
                 try
                 {
@@ -257,6 +266,9 @@ public sealed partial class CompanyStore
                         or "co_document_retention"
                         or "co_readings"
                         or "co_sealed_plans"
+                        or "co_dashboards"
+                        or "co_stats_proposals"
+                        or "co_tracked_numbers"
                     )
             )
         )
@@ -561,6 +573,15 @@ public sealed partial class CompanyStore
                     connections = All<CompanyConnectionRequest>(db),
                     // Weekly scorecard numbers (docs/adr/0170-goal-ladder-and-weekly-numbers.md).
                     readings = RecentReadings(db),
+                    // Saved Stats layouts (docs/adr/0200-stats-charts-in-the-company.md).
+                    dashboards = All<CompanyDashboard>(db),
+                    // What each employee's Stats page shows when nobody has chosen, and suggested changes (docs/adr/0201).
+                    chartDefaults = All<CompanyEmployee>(db)
+                        .Where(e => e.State != "retired")
+                        .ToDictionary(e => e.Id, e => DefaultCharts(db, e)),
+                    statsProposals = All<CompanyStatsProposal>(db),
+                    // Numbers each Stats page tracks (docs/adr/0202).
+                    trackedNumbers = All<CompanyTrackedNumber>(db).Where(t => t.State == "tracked"),
                     sealedPlans = All<CompanySealedPlan>(db),
                     // The company-wide fact fields and their help, in order (real-use batch, 2026-10-20).
                     companyFields = CompanyFactFields.Select(f => new { id = f.Id, help = f.Help }),

@@ -243,7 +243,7 @@ export function Home({
           <h2>{hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}</h2>
           {onDesk && (
             <button className="co-primary" onClick={onDesk}>
-              <MessageSquareText size={15} aria-hidden="true" /> Back to chat
+              <MessageSquareText size={15} aria-hidden="true" /> Back to the desk
             </button>
           )}
         </div>

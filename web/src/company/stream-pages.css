@@ -1,0 +1,1469 @@
+/* Every page and the conversation on the stream's look (docs/adr/0199-the-stream-desk-and-item-reader.md, step 5).
+   The older style sheets draw their pages from the --fe-* variables. Pointing those variables at the stream's
+   palette, sizes and radii here moves every page at once: quiet ground, white surfaces told apart by tone rather than
+   lines, 15.5px body text, one ink colour for primary actions and selected states. The rules after that fix what
+   the variables cannot: the page header, the needs line, the conversation and its message box. Loaded last. */
+
+.co-workspace.hz-stream {
+  --hz-serif: var(--fe-font);
+  --fe-t-xs: 12.5px;
+  --fe-t-s: 13.5px;
+  --fe-t-m: 15.5px;
+  --fe-t-l: 17px;
+  --fe-t-xl: 20px;
+  --fe-t-2xl: 26px;
+  --fe-t-3xl: 32px;
+  --fe-r-s: 8px;
+  --fe-r-m: 12px;
+  --fe-r-l: 16px;
+  --fe-r-xl: 20px;
+  --fe-bg: var(--hz-ground);
+  --fe-surface: var(--hz-surface);
+  --fe-surface-2: #f1f1ee;
+  --fe-surface-3: var(--hz-sunk);
+  --fe-hover: #efefec;
+  --fe-line: rgba(23, 24, 28, 0.08);
+  --fe-line-2: rgba(23, 24, 28, 0.15);
+  --fe-fg: var(--hz-ink);
+  --fe-fg-2: #33353c;
+  --fe-fg-3: var(--hz-muted);
+  --fe-fg-4: #868992;
+  --fe-accent: var(--hz-strong);
+  --fe-accent-hover: #000000;
+  --fe-accent-soft: var(--hz-sunk);
+  --fe-accent-line: rgba(23, 24, 28, 0.2);
+  --fe-accent-ink: var(--hz-on-strong);
+  --fe-user-bubble: var(--hz-sunk);
+  --fe-shadow: 0 1px 2px rgba(23, 24, 28, 0.05);
+  --fe-shadow-lg: 0 18px 40px -20px rgba(23, 24, 28, 0.25), 0 2px 6px rgba(23, 24, 28, 0.06);
+  --hz-selected: var(--hz-surface);
+  --hz-selected-fg: var(--hz-ink);
+  --hz-side: transparent;
+  --hz-title: var(--hz-ink);
+  --hz-card-shadow: 0 1px 2px rgba(23, 24, 28, 0.05), 0 0 0 1px rgba(23, 24, 28, 0.05);
+  --hz-column: 780px;
+}
+:root[data-theme="dark"] .co-workspace.hz-stream {
+  --fe-surface-2: #20232b;
+  --fe-hover: #23262e;
+  --fe-line: rgba(236, 238, 242, 0.09);
+  --fe-line-2: rgba(236, 238, 242, 0.16);
+  --fe-fg-2: #d3d6dd;
+  --fe-fg-4: #7c818c;
+  --fe-accent-hover: #ffffff;
+  --fe-accent-line: rgba(236, 238, 242, 0.25);
+  --fe-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --fe-shadow-lg: 0 18px 40px -18px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --hz-card-shadow: 0 0 0 1px rgba(236, 238, 242, 0.06);
+}
+
+.co-workspace.hz-stream {
+  /* ---------- Page header: the title in the interface font, one line, no box ---------- */
+  & .co-main > .fe-topbar {
+    min-height: 64px;
+    padding: 10px 24px;
+    gap: 12px;
+  }
+  & .co-main > .fe-topbar h1 {
+    font-family: var(--fe-font);
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    color: var(--hz-ink);
+  }
+  & .co-main > .fe-topbar h1 + small {
+    color: var(--hz-muted);
+    font-size: 13.5px;
+  }
+  & .co-mode {
+    background: var(--hz-sunk);
+    border: 0;
+    border-radius: 999px;
+    padding: 3px;
+  }
+  & .co-mode button {
+    border: 0;
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 14px;
+    color: var(--hz-muted);
+    background: transparent;
+  }
+  & .co-mode button[aria-current="page"] {
+    background: var(--hz-surface);
+    color: var(--hz-ink);
+    box-shadow: 0 1px 2px rgba(23, 24, 28, 0.08);
+  }
+
+  /* The needs line under the header: a quiet sentence, not a coloured band. */
+  & .co-live-strip,
+  & .co-live-strip.attention {
+    margin: 0 24px 8px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: var(--hz-r-s);
+    background: var(--hz-sunk);
+    color: var(--hz-ink);
+    font-size: 14px;
+  }
+  & .co-live-strip .co-live-open {
+    border: 0;
+    background: transparent;
+    color: var(--hz-ink);
+    font-weight: 600;
+  }
+
+  /* ---------- Buttons and fields across the older pages ---------- */
+  & .co-primary,
+  & button.fe-primary {
+    border: 0;
+    border-radius: 999px;
+    background: var(--hz-strong);
+    color: var(--hz-on-strong);
+    font-weight: 600;
+    padding-inline: 16px;
+  }
+  & .co-primary:hover:not(:disabled),
+  & button.fe-primary:hover:not(:disabled) {
+    background: var(--fe-accent-hover);
+  }
+  & .co-ghost {
+    border-radius: 999px;
+  }
+  & .co-main input:not([type="checkbox"]):not([type="radio"]),
+  & .co-main select,
+  & .co-main textarea {
+    border-radius: var(--hz-r-s);
+  }
+  & .co-hub-tabs button,
+  & .co-work-filters button {
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--hz-muted);
+    font-size: 14px;
+    padding: 6px 14px;
+  }
+  & .co-hub-tabs button[aria-current="page"],
+  & .co-hub-tabs button[aria-pressed="true"],
+  & .co-work-filters button[aria-current="page"],
+  & .co-work-filters button[aria-pressed="true"] {
+    background: var(--hz-strong);
+    color: var(--hz-on-strong);
+  }
+  /* Page sections sit on the ground; only the cards inside them are white. */
+  & .co-work-board,
+  & .co-metrics,
+  & .co-main > .co-team {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  & .co-work-board {
+    max-width: 1000px;
+    width: 100%;
+    margin-inline: auto;
+  }
+  & .co-work-item {
+    background: var(--hz-surface);
+    border-radius: var(--hz-r-m);
+  }
+  & .co-card,
+  & .co-team-card,
+  & .co-work-item {
+    border-color: transparent;
+    box-shadow: var(--hz-card-shadow);
+  }
+
+  /* ---------- One box deep (owner, 2026-12-04: "nested white boxes on settings") ----------
+     A page wrapped in one card loses the wrapper, so its parts are the cards. */
+  & .co-management > :is(.co-business, .co-team, .co-role-settings) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+  & .co-role-settings > .co-actions {
+    display: grid;
+    gap: 16px;
+  }
+  /* A sub-section inside a card is set off by a line, not another box. */
+  & :is(.co-usage > .co-compute, .co-context-editor > .co-card, details.co-setup .co-setup-steps) {
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--fe-line);
+    border-radius: 0;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+  /* A short note inside a card is a soft panel, like the connection status above it. */
+  & .co-billing .co-billing-card {
+    background: var(--hz-sunk);
+    border: 0;
+    box-shadow: none;
+  }
+  /* A form group keeps its label and loses its frame. */
+  & fieldset {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  & fieldset > legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-size: var(--fe-t-s);
+    font-weight: 600;
+    color: var(--hz-ink);
+  }
+  & fieldset + fieldset {
+    margin-top: 20px;
+  }
+
+  /* ---------- A result in the conversation (owner, 2026-12-04) ----------
+     The title and status, the draft's first lines, and the next step. Sources, sharing, receipts, costs and task
+     tools wait behind More; the full-screen reader shows them all. */
+  & .co-job-compact {
+    display: grid;
+    gap: 12px;
+  }
+  & .co-job-compact > * {
+    margin: 0;
+  }
+  & .co-job-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--fe-t-m);
+    color: var(--hz-ink);
+  }
+  & .co-job-head > svg {
+    flex: none;
+    color: var(--hz-muted);
+  }
+  & .co-job-head b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 650;
+  }
+  & .co-job-status {
+    flex: none;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--hz-sunk);
+    color: var(--hz-muted);
+    font-size: var(--fe-t-xs);
+    font-weight: 600;
+  }
+  & :is(.co-job-status-awaiting_review, .co-job-status-awaiting_authorization) {
+    background: #fbf0d9;
+    color: #7a4d06;
+  }
+  & .co-artifact-single {
+    display: none;
+  }
+  &
+    .co-job-compact:not(.show-more)
+    :is(
+      .co-report-tools,
+      .co-internal-review-notes,
+      .co-exact-call,
+      .co-proposal-feedback,
+      .co-draft-provenance,
+      .co-draft-checks,
+      .co-share-result,
+      .co-job-request,
+      .co-job-receipt,
+      .co-job-costs,
+      .co-task-management
+    ) {
+    display: none;
+  }
+  & .co-job-compact .co-artifact {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  & .co-job-compact:not(.show-more) .co-copy-heading-row > button {
+    display: none;
+  }
+  /* The decision comes first: the buttons sit above the draft's first lines. The sentence about what approving
+     does, and a recurring result's schedule note, wait behind More. */
+  & .co-job-compact .co-artifact > .co-next-step {
+    order: -1;
+  }
+  & .co-job-compact:not(.show-more) :is(.co-next-step > p, .co-job-schedule-note) {
+    display: none;
+  }
+  /* Show the whole draft and Show less: a clear button, not a faint line. */
+  & :is(.co-report-toggle, .co-fold-toggle) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-self: start;
+    width: fit-content;
+    margin: 0;
+    padding: 6px 14px 6px 10px;
+    border: 1px solid var(--fe-line-2);
+    border-radius: 999px;
+    background: var(--hz-surface);
+    color: var(--hz-ink);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  & :is(.co-report-toggle, .co-fold-toggle):hover {
+    border-color: var(--hz-ink);
+  }
+  & .co-job-compact .co-next-step {
+    gap: 8px;
+    margin: 0;
+    padding: 4px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  & .co-job-compact .co-next-step > p {
+    flex: 1 1 100%;
+    font-size: var(--fe-t-s);
+  }
+  & .co-job-compact .co-next-step > .co-revision-feedback {
+    flex: 1 1 100%;
+    order: 1;
+  }
+  & .co-job-compact .co-next-step > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  & .co-job-compact .co-job-more-toggle {
+    margin-left: auto;
+    border-color: transparent;
+    background: transparent;
+    color: var(--hz-muted);
+  }
+  & .co-job-compact.show-more .co-job-more-toggle {
+    color: var(--hz-ink);
+  }
+
+  /* ---------- The conversation ---------- */
+  & .co-conversation {
+    background: transparent;
+    border: 0;
+  }
+  & .co-conversation-context {
+    background: transparent;
+    border: 0;
+    padding: 4px 24px 8px;
+  }
+  & .co-conversation-context .co-ghost,
+  & .co-conversation-context summary {
+    font-size: 13.5px;
+  }
+  /* One row: the conversation picker, the role's own action, then ⋯. */
+  & .co-conversation-context {
+    position: relative;
+    z-index: 5;
+    overflow: visible;
+  }
+  & .co-conversation-context .co-context-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  & .co-context-line > .co-thread-picker {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  & .co-context-line > :is(.co-private-context, .co-about):not([open]) {
+    display: none;
+  }
+  & .co-context-line > :is(.co-private-context, .co-about)[open] {
+    flex: 1 1 100%;
+    order: 20;
+    padding: 4px 18px 16px;
+    border-radius: var(--hz-r-m);
+    background: var(--hz-surface);
+    box-shadow: var(--hz-card-shadow);
+  }
+  & .co-context-line > :is(.co-private-context, .co-about)[open] > summary {
+    margin: 8px 0 4px;
+    font-weight: 600;
+    color: var(--hz-ink);
+  }
+  & .co-context-line > .co-private-context[open] > summary .co-toolbar-text {
+    display: inline;
+  }
+  /* The menu hangs from the row's right edge, so it stays on screen when the row wraps on a phone. */
+  & .co-conversation-context .co-context-line {
+    position: relative;
+  }
+  & .co-conversation-menu {
+    position: static;
+    margin: 0;
+  }
+  & .co-conversation-menu > summary {
+    list-style: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    color: var(--hz-muted);
+    cursor: pointer;
+  }
+  & .co-conversation-menu > summary::-webkit-details-marker,
+  & .co-conversation-menu > summary::before {
+    display: none;
+  }
+  & .co-conversation-menu > summary:hover,
+  & .co-conversation-menu[open] > summary {
+    background: var(--hz-sunk);
+    color: var(--hz-ink);
+  }
+  & .co-conversation-menu-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+    display: grid;
+    min-width: 220px;
+    padding: 6px;
+    border-radius: var(--hz-r-m);
+    background: var(--hz-surface);
+    box-shadow: var(--fe-shadow-lg);
+  }
+  & .co-conversation-menu-list > button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--hz-ink);
+    font-size: var(--fe-t-s);
+    text-align: left;
+  }
+  & .co-conversation-menu-list > button:hover:not(:disabled) {
+    background: var(--hz-sunk);
+  }
+  & .co-conversation-context .co-conversation-menu-list .co-toolbar-text {
+    position: static;
+    display: inline;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+  & .co-conversation-context .co-conversation-menu-list > button {
+    justify-content: flex-start;
+  }
+  & .fe-chat-scroll {
+    padding: 8px 24px 24px;
+  }
+  & .fe-thread {
+    max-width: var(--hz-column);
+    margin-inline: auto;
+    gap: 22px;
+  }
+
+  /* Your messages: a soft bubble on the right. The employee's: plain text under their name, like a letter. */
+  & .fe-msg {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  & .fe-msg.user .fe-msg-content {
+    background: var(--hz-sunk);
+    border: 0;
+    border-radius: 20px 20px 6px 20px;
+    padding: 12px 18px;
+    color: var(--hz-ink);
+  }
+  & .fe-msg.assistant .fe-msg-content {
+    background: transparent;
+    border: 0;
+    padding: 2px 0 0;
+  }
+  & .fe-msg-meta strong {
+    font-size: 14.5px;
+    font-weight: 650;
+  }
+  & .fe-msg-meta small {
+    color: var(--hz-muted);
+  }
+  & .co-ai-tag {
+    border: 0;
+    background: transparent;
+    color: var(--hz-muted);
+    padding: 0;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+  & .co-ai-tag::before {
+    content: "· ";
+  }
+  /* A finished reply's details: one quiet line under the reply's text, its fine print inside. */
+  & .co-reply-turn.finished {
+    margin-top: -16px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    font-size: 12.5px;
+    color: var(--hz-muted);
+  }
+  & .co-reply-turn.finished > details > summary {
+    display: inline-flex;
+    list-style: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--hz-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  & .co-reply-turn.finished > details > summary::-webkit-details-marker,
+  & .co-reply-turn.finished > details > summary::before {
+    display: none;
+  }
+  & .co-reply-turn.finished > details > summary:hover {
+    color: var(--hz-ink);
+    text-decoration: underline;
+  }
+  & .co-reply-turn.finished > details[open] {
+    margin-top: 4px;
+    padding: 10px 14px;
+    border-radius: var(--hz-r-m);
+    background: var(--hz-sunk);
+  }
+  & .co-reply-turn.finished > [role="alert"] {
+    margin: 4px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--hz-muted);
+    font-size: 12.5px;
+  }
+
+  /* Work in the conversation: a white card with no outline, its parts separated by space. */
+  & .co-conversation .co-job-card,
+  & .co-conversation .co-card {
+    background: var(--hz-surface);
+    border: 0;
+    border-radius: var(--hz-r-m);
+    box-shadow: var(--hz-card-shadow);
+    padding: 20px 22px;
+  }
+  & .co-job-card > b:first-child {
+    display: block;
+    font-size: 16.5px;
+    font-weight: 650;
+    margin-bottom: 8px;
+  }
+  & .co-job-card details {
+    border-color: var(--fe-line);
+  }
+  & .co-job-card details > summary {
+    font-size: 14.5px;
+    color: var(--hz-muted);
+  }
+  & .co-job-card details[open] > summary {
+    color: var(--hz-ink);
+  }
+  /* The draft's tools stay at the top while you read a long draft; they get the card's colour so the text under
+     them does not show through. */
+  & .co-report-tools {
+    background: var(--hz-surface);
+    z-index: 1;
+    padding-block: 8px;
+    margin-block: 0 6px;
+    box-shadow: 0 1px 0 var(--fe-line);
+  }
+  & .co-report-content {
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  /* The message box: the same column as the thread, lifted off the ground. */
+  & .co-conversation-composer {
+    background: transparent;
+    border: 0;
+    padding: 6px 24px 20px;
+  }
+  & .co-conversation-composer > .co-task-context,
+  & .co-conversation-composer > .co-composer-target {
+    max-width: var(--hz-column);
+    margin: 0 auto 8px;
+    font-size: 13.5px;
+    color: var(--hz-muted);
+  }
+  /* A long request the app wrote for the owner: two lines, the whole text one click away. */
+  & .fe-msg.user .co-request-preview {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    margin: 0;
+  }
+  & .fe-msg.user .co-request-full {
+    margin-top: 4px;
+  }
+  & .fe-msg.user .co-request-full > summary {
+    display: inline-flex;
+    list-style: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--hz-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  & .fe-msg.user .co-request-full > summary::-webkit-details-marker,
+  & .fe-msg.user .co-request-full > summary::before {
+    display: none;
+  }
+  & .fe-msg.user .co-request-full > summary:hover {
+    color: var(--hz-ink);
+    text-decoration: underline;
+  }
+  & .fe-msg.user:has(.co-request-full[open]) .co-request-preview {
+    display: none;
+  }
+  /* The message box, drawn like Claude's: one rounded box, a one-line message that grows, then a quiet row with
+     + on the left and, on the right, the task context as plain text and a round send button with only an arrow. */
+  & .co-conversation-composer .co-composer-form {
+    max-width: var(--hz-column);
+    margin-inline: auto;
+  }
+  & .co-conversation-composer .fe-composer {
+    gap: 4px;
+    padding: 12px 12px 10px 14px;
+    background: var(--hz-surface);
+    border: 0;
+    border-radius: 22px;
+    box-shadow:
+      0 4px 20px -12px rgba(23, 24, 28, 0.22),
+      0 0 0 1px rgba(23, 24, 28, 0.1);
+  }
+  & .co-conversation-composer .fe-composer:focus-within {
+    box-shadow:
+      0 4px 20px -12px rgba(23, 24, 28, 0.28),
+      0 0 0 1px rgba(23, 24, 28, 0.22);
+  }
+  & .co-conversation-composer .fe-composer textarea,
+  & .co-conversation-composer .fe-composer textarea:focus {
+    min-height: 26px;
+    padding: 2px 4px;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+    background: transparent;
+    font-size: 15.5px;
+    line-height: 1.5;
+  }
+  & .co-conversation-composer .co-composer-bar {
+    gap: 4px;
+    min-height: 32px;
+  }
+  & .co-conversation-composer .co-composer-bar > .co-composer-options {
+    margin: 0;
+  }
+  & .co-conversation-composer .co-composer-bar .co-composer-options > summary {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    border: 1px solid var(--hz-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--hz-muted);
+  }
+  & .co-conversation-composer .co-composer-bar .co-composer-options > summary:hover,
+  & .co-conversation-composer .co-composer-bar .co-composer-options[open] > summary {
+    background: var(--hz-sunk);
+    color: var(--hz-ink);
+  }
+  & .co-composer-bar > .co-task-context {
+    display: flex;
+    align-items: center;
+    order: 2;
+    min-width: 0;
+    margin: 0;
+  }
+  & .co-composer-bar > .co-task-context select {
+    max-width: 200px;
+    min-height: 30px;
+    padding: 2px 22px 2px 8px;
+    border: 0;
+    border-radius: 8px;
+    background-color: transparent;
+    background-position: right 4px center;
+    color: var(--hz-muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    box-shadow: none;
+  }
+  & .co-composer-bar > .co-task-context select:hover {
+    background-color: var(--hz-sunk);
+    color: var(--hz-ink);
+  }
+  & .co-composer-bar > .co-composer-spacer {
+    order: 1;
+  }
+  & .co-composer-bar > :is(.co-composer-chip, .co-composer-limit) {
+    min-height: 26px;
+    padding: 2px 10px;
+    background: var(--hz-sunk);
+    font-size: 12.5px;
+  }
+  & .co-conversation-composer .fe-composer .fe-send {
+    order: 3;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    display: inline-grid;
+    place-items: center;
+  }
+  & .co-conversation-composer .fe-composer .fe-send > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & .co-conversation-composer .fe-send:not(:disabled) {
+    background: var(--hz-strong);
+    color: var(--hz-on-strong);
+  }
+  & .co-conversation-composer .fe-send:disabled {
+    background: var(--hz-sunk);
+    color: var(--hz-muted);
+    opacity: 1;
+  }
+  & .co-conversation-composer .fe-composer-hint {
+    max-width: var(--hz-column);
+    margin: 6px auto 0;
+    color: var(--hz-muted);
+    font-size: 12px;
+    text-align: center;
+  }
+  /* Tools (opened from the + menu) take no room until opened. */
+  & .co-action-strip:not([open]) {
+    height: 0;
+    min-height: 0;
+    margin-block: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  & .co-action-strip[open] {
+    max-width: var(--hz-column);
+    width: 100%;
+    margin-inline: auto;
+    border: 0;
+    border-radius: var(--hz-r-m);
+    box-shadow: var(--hz-card-shadow);
+  }
+  /* The conversation picker reads as the thread's title. */
+  & .co-thread-picker select {
+    border: 0;
+    background-color: transparent;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--hz-ink);
+    max-width: 360px;
+  }
+}
+:root[data-theme="dark"] .co-workspace.hz-stream .co-conversation-composer .fe-composer {
+  box-shadow: 0 0 0 1px rgba(236, 238, 242, 0.12);
+}
+:root[data-theme="dark"] .co-workspace.hz-stream .co-conversation-composer .fe-composer:focus-within {
+  box-shadow: 0 0 0 1px rgba(236, 238, 242, 0.24);
+}
+
+/* A phone gives the thread the room: smaller margins, and the task context on one line above the box. */
+@media (max-width: 760px) {
+  .co-workspace.hz-stream {
+    --fe-t-s: 13px;
+    --fe-t-m: 15px;
+    --fe-t-l: 16px;
+    & .co-main > .fe-topbar {
+      min-height: 52px;
+      padding: 6px 12px;
+    }
+    & .co-main > .fe-topbar h1 {
+      font-size: 18px;
+    }
+    & .co-live-strip,
+    & .co-live-strip.attention {
+      margin: 0 12px 4px;
+      padding: 6px 12px;
+      font-size: 13.5px;
+    }
+    & .co-conversation-context {
+      padding: 0 12px 4px;
+    }
+    & .fe-chat-scroll {
+      padding: 6px 12px 16px;
+    }
+    & .co-conversation-composer {
+      padding: 4px 12px 10px;
+    }
+    & .co-composer-bar > .co-task-context select {
+      max-width: 150px;
+    }
+  }
+}
+
+:root[data-theme="dark"]
+  .co-workspace.hz-stream
+  :is(.co-job-status-awaiting_review, .co-job-status-awaiting_authorization) {
+  background: rgba(239, 159, 39, 0.16);
+  color: #f3c46b;
+}
+
+/* The work queue (owner, 2026-12-04): in Everyone, each item carries its role's colour; drafts can be dismissed. */
+.co-workspace.hz-stream .co-work-queue .co-queue-tagged {
+  box-shadow: inset 3px 0 0 hsl(var(--hz-hue, 220) 55% 58%);
+  padding-left: 12px;
+}
+.co-workspace.hz-stream .co-work-queue .co-queue-who {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: hsl(var(--hz-hue, 220) 70% 93%);
+  color: hsl(var(--hz-hue, 220) 45% 34%);
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 20px;
+}
+:root[data-theme="dark"] .co-workspace.hz-stream .co-work-queue .co-queue-who {
+  background: hsl(var(--hz-hue, 220) 28% 24%);
+  color: hsl(var(--hz-hue, 220) 70% 82%);
+}
+.co-workspace.hz-stream .co-work-queue button.co-queue-grip {
+  border: 0;
+  background: transparent;
+  min-height: 0;
+  padding: 5px 0;
+}
+.co-workspace.hz-stream .co-work-queue .co-queue-dismiss {
+  opacity: 0.55;
+}
+.co-workspace.hz-stream .co-work-queue li:hover .co-queue-dismiss,
+.co-workspace.hz-stream .co-work-queue .co-queue-dismiss:focus-visible {
+  opacity: 1;
+}
+.co-workspace.hz-stream .co-work-queue .co-queue-undismiss {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--hz-muted);
+}
+.co-workspace.hz-stream .co-work-queue .co-queue-clear {
+  padding: 24px 4px;
+}
+
+/* The top bar carries the conversation (owner, 2026-12-04): role, then name · conversation as one quiet line, the
+   Stats | Chat | Work switch, the role's action and ⋯. The row under it holds only an opened panel. */
+.co-workspace.hz-stream {
+  & .co-main > .fe-topbar {
+    min-height: 56px;
+    padding-block: 8px;
+  }
+  & .co-main > .fe-topbar h1 {
+    font-size: 17px;
+  }
+  & .co-main > .fe-topbar h1 + small {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  & .co-main > .fe-topbar > .co-mode,
+  & .co-main > .fe-topbar > .co-topbar-tools {
+    flex: none;
+  }
+  & .co-main > .fe-topbar > div:has(> h1) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  & .co-main > .fe-topbar h1 + small > span {
+    flex: none;
+  }
+  & .co-topbar-thread {
+    display: inline-flex;
+    min-width: 0;
+  }
+  & .co-main > .fe-topbar h1 + small > span:not(:empty) + .co-topbar-thread::before {
+    content: "·";
+    margin-right: 6px;
+  }
+  & .co-topbar-thread select {
+    max-width: 280px;
+    min-height: 0;
+    padding: 0 18px 0 0;
+    border: 0;
+    border-radius: 4px;
+    background-color: transparent;
+    background-position: right 0 center;
+    box-shadow: none;
+    color: var(--hz-muted);
+    font: inherit;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  & .co-topbar-thread select:hover,
+  & .co-topbar-thread select:focus-visible {
+    color: var(--hz-ink);
+  }
+  & .co-topbar-tools > :is(button, a) {
+    min-height: 34px;
+    padding: 6px 14px;
+    white-space: nowrap;
+    font-size: 13.5px;
+  }
+  & .co-topbar-tools {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  & .co-topbar-tools .co-conversation-menu-list .co-toolbar-text {
+    position: static;
+    display: inline;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+  }
+  & .co-topbar-tools .co-conversation-menu-list > button {
+    justify-content: flex-start;
+  }
+  /* Nothing open under the top bar: the row takes no room. */
+  & .co-conversation-context:not(:has(.co-context-summary, .co-thread-picker, .co-conversation-menu, [open])) {
+    padding: 0;
+  }
+
+  /* Stats: the employee's numbers first, as a row of tiles. */
+  & .co-glance {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 4px 0 20px;
+  }
+  & .co-glance-tile {
+    display: grid;
+    gap: 2px;
+    padding: 14px 16px;
+    border-radius: var(--hz-r-m);
+    background: var(--hz-surface);
+    box-shadow: var(--hz-card-shadow);
+  }
+  & .co-glance-tile > strong {
+    font-size: 26px;
+    font-weight: 650;
+    line-height: 1.1;
+    color: var(--hz-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  & .co-glance-tile > span {
+    color: var(--hz-muted);
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .co-workspace.hz-stream {
+    & .co-topbar-thread select {
+      max-width: 150px;
+    }
+    /* Second row: the Stats | Chat | Work switch on the left, the role's action and ⋯ on the right. */
+    & .co-main > .fe-topbar:has(> .co-topbar-tools) > .co-mode {
+      justify-self: start;
+      margin: 0;
+    }
+    & .co-main > .fe-topbar > .co-topbar-tools {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: end;
+    }
+    & .co-mode button {
+      padding: 5px 10px;
+    }
+    & .co-topbar-tools > :is(button, a) {
+      padding: 6px 11px;
+    }
+    & .co-topbar-tools .co-conversation-menu > summary {
+      width: 32px;
+    }
+    & .co-glance {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+/* Stats charts (docs/adr/0200): one series each, in the role's hue; recessive grid and axes; text stays in the ink
+   colours. A steps chart takes the whole row. */
+.co-workspace.hz-stream {
+  & .co-metrics-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: 12px;
+  }
+  & .co-metric {
+    --hz-chart: hsl(var(--hz-hue, 220) 58% 48%);
+    display: grid;
+    gap: 6px;
+    padding: 16px 18px 14px;
+  }
+  & .co-metric-steps {
+    grid-column: 1 / -1;
+  }
+  & .co-metrics-grid > .co-metric {
+    margin: 0;
+  }
+  & .co-metric h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--hz-muted);
+  }
+  & .co-stat-headline {
+    display: grid;
+    gap: 2px;
+  }
+  & .co-stat-headline > strong {
+    font-size: 28px;
+    font-weight: 650;
+    line-height: 1.1;
+    color: var(--hz-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  & .co-stat-headline > strong small {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--hz-muted);
+  }
+  & .co-stat-headline > span,
+  & :is(.co-stat-week, .co-stat-empty) {
+    margin: 0;
+    color: var(--hz-muted);
+    font-size: 12.5px;
+  }
+  & .co-stat-up,
+  & .co-stat-down {
+    color: var(--hz-ink);
+  }
+  & .co-stat-plot {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 4px;
+    overflow: visible;
+  }
+  & .co-stat-grid line {
+    stroke: var(--hz-line);
+    stroke-width: 1;
+  }
+  & .co-stat-grid text,
+  & .co-stat-axis {
+    fill: var(--hz-muted);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .co-stat-line {
+    fill: none;
+    stroke: var(--hz-chart);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  & .co-stat-point circle:not(.co-stat-hit) {
+    fill: var(--hz-chart);
+    stroke: var(--hz-surface);
+    stroke-width: 2;
+  }
+  & .co-stat-point .co-stat-hit {
+    fill: transparent;
+  }
+  & .co-stat-point:hover circle:not(.co-stat-hit) {
+    r: 5;
+  }
+  & .co-stat-mark path {
+    fill: var(--hz-chart);
+  }
+  & .co-stat-mark:hover path {
+    opacity: 0.8;
+  }
+  & .co-stat-steps {
+    display: grid;
+    gap: 8px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  & .co-stat-steps > li {
+    display: grid;
+    grid-template-columns: minmax(90px, 0.9fr) minmax(0, 2fr) 150px;
+    align-items: center;
+    gap: 12px;
+    font-size: 13.5px;
+  }
+  & .co-stat-step-name {
+    color: var(--hz-ink);
+  }
+  & .co-stat-step-track {
+    height: 12px;
+    border-radius: 999px;
+    background: var(--hz-sunk);
+    overflow: hidden;
+  }
+  & .co-stat-step-bar {
+    display: block;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--hz-chart);
+  }
+  & .co-stat-step-value {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  & .co-stat-step-value small {
+    display: block;
+    font-weight: 400;
+    color: var(--hz-muted);
+    font-size: 11.5px;
+  }
+}
+:root[data-theme="dark"] .co-workspace.hz-stream .co-metric {
+  --hz-chart: hsl(var(--hz-hue, 220) 70% 68%);
+}
+@media (max-width: 760px) {
+  .co-workspace.hz-stream .co-stat-steps > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .co-workspace.hz-stream .co-stat-step-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* A suggested Stats change in the conversation (docs/adr/0201): a small card in the thread column. */
+.co-workspace.hz-stream {
+  & .co-stats-card {
+    display: grid;
+    gap: 8px;
+    max-width: var(--hz-column);
+    width: 100%;
+    margin-inline: auto;
+    padding: 14px 18px;
+    border-radius: var(--hz-r-m);
+    background: var(--hz-surface);
+    box-shadow: var(--hz-card-shadow);
+  }
+  & .co-stats-card > header {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+  & .co-stats-card ul {
+    margin: 0;
+    padding-left: 22px;
+    font-size: 14px;
+  }
+  & .co-stats-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  & .co-stats-applied {
+    width: 100%;
+    max-width: var(--hz-column);
+    margin: 0 auto;
+    color: var(--hz-muted);
+    font-size: 13px;
+  }
+  & .co-stats-applied > svg {
+    margin-right: 4px;
+    vertical-align: -2px;
+  }
+  & .co-stats-applied > button {
+    margin-left: 6px;
+  }
+  /* Tracked numbers and the weekly form on Stats (docs/adr/0202). */
+  & .co-metrics > .co-stats-card {
+    max-width: none;
+  }
+  & .co-week-numbers {
+    padding: 12px 16px;
+    border-radius: var(--hz-r-m);
+    background: var(--hz-surface);
+    border: 1px solid var(--hz-line);
+  }
+  & .co-week-numbers summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  & .co-week-numbers form,
+  & .co-tracked-add {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  & .co-week-numbers label,
+  & .co-tracked-add label {
+    display: grid;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--hz-muted);
+  }
+  & .co-week-numbers form > label {
+    max-width: 260px;
+  }
+  & .co-week-inputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  & .co-metrics-layout > ul > li > label {
+    display: flex;
+    flex: 1 1 12em;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    min-width: 0;
+    text-align: left;
+  }
+  & .co-metrics-layout > ul > li > select {
+    flex: none;
+    width: 7.5em;
+  }
+  /* A hidden chart's row reads as off. */
+  & .co-metrics-layout > ul > li > label:has(input:not(:checked)) {
+    color: var(--fe-fg-3, var(--fe-fg-2));
+  }
+  /* "Weekly history" sits beside its choice, not above it. */
+  & .co-metrics-head .co-actions {
+    align-items: center;
+  }
+  & .co-metrics-head .co-actions > label {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  /* A part of Customize, divided by a line: not a card inside the card. */
+  & .co-metrics-layout > .co-tracked {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 16px 0 0;
+    border: 0;
+    border-top: 1px solid var(--hz-line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  & .co-tracked h4,
+  & .co-tracked p {
+    margin: 0;
+  }
+  & .co-tracked ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  & .co-tracked li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+  }
+  & .co-tracked-add {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    align-items: end;
+  }
+  & .co-tracked-add > button {
+    justify-self: start;
+  }
+}
+
+/* Asking about one chart (docs/adr/0203): a small button by the chart's title, a dialog with the chart and a message
+   box, and in the chat a line above the question naming the chart it is about. */
+.co-workspace {
+  & .co-metric > .co-metric-head {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  & .co-metric-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+  & .co-metric-head > div {
+    min-width: 0;
+  }
+  & .co-metric-ask {
+    flex: none;
+    margin: -4px -6px 0 0;
+    color: var(--fe-fg-2);
+  }
+  & .co-metric-ask:hover,
+  & .co-metric-ask:focus-visible {
+    color: var(--fe-fg);
+  }
+  & .co-chart-question {
+    display: grid;
+    gap: 12px;
+    width: min(520px, 94vw);
+    max-height: 90vh;
+  }
+  /* The chart is a reminder of what is being asked about: short enough that Send stays in view. */
+  & .co-chart-question-chart .co-stat-headline > strong {
+    font-size: 22px;
+  }
+  & .co-chart-question > header {
+    margin-bottom: 0;
+    gap: 12px;
+  }
+  & .co-chart-question h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+  & .co-chart-question h2 > svg {
+    flex: none;
+  }
+  & .co-chart-question-chart {
+    padding: 10px 12px;
+    border: 1px solid var(--fe-line);
+    border-radius: var(--fe-r-l);
+  }
+  & .co-chart-question-numbers {
+    font-size: 13px;
+  }
+  & .co-chart-question-numbers > summary {
+    cursor: pointer;
+    color: var(--fe-fg-2);
+  }
+  & .co-chart-question-numbers > p {
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+    color: var(--fe-fg-2);
+  }
+  & .co-chart-question-starters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  & .co-chart-question-starters > button {
+    padding: 4px 10px;
+    border: 1px solid var(--fe-line);
+    border-radius: 999px;
+    background: transparent;
+    font-size: 13px;
+  }
+  & .co-chart-question-starters > button:hover {
+    background: var(--fe-surface-2, rgba(127, 127, 127, 0.08));
+  }
+  & .co-chart-question textarea {
+    width: 100%;
+    resize: vertical;
+    min-height: 72px;
+  }
+  & .co-chart-question > .co-muted {
+    margin: -4px 0 0;
+    font-size: 13px;
+  }
+  & .co-chart-question-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  & .co-chart-question-actions > .co-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  & .co-chart-reference {
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  & .co-chart-reference > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 1px solid var(--fe-line);
+    border-radius: 999px;
+    background: var(--fe-surface);
+    color: var(--fe-fg-2);
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+    overflow-wrap: anywhere;
+  }
+  & .co-chart-reference > summary::-webkit-details-marker {
+    display: none;
+  }
+  & .co-chart-reference > p {
+    margin: 6px 0 4px;
+    white-space: pre-wrap;
+  }
+}
+@media (max-width: 640px) {
+  .co-workspace {
+    & .co-chart-question-starters {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    & .co-chart-question-starters > button {
+      flex: none;
+    }
+  }
+}

@@ -206,6 +206,24 @@ try {
   );
   const click = clicker(evaluate, until),
     idle = pageIdle(evaluate, until);
+  // The employee's own conversation, where rounds, acknowledgements and the message box live. The desk lists what
+  // is waiting and opens this (docs/adr/0199-the-stream-desk-and-item-reader.md).
+  const openChat = async () => {
+    const conversation =
+      "[...document.querySelectorAll('.co-employee-menu button')].find(b=>b.textContent.trim()==='Conversation')";
+    await evaluate(
+      "document.querySelector('.co-team-person-row .co-person').click()",
+    );
+    await until(() => evaluate("!!" + conversation), "the employee's menu");
+    await evaluate(conversation + ".click()");
+    await until(
+      () =>
+        evaluate(
+          "!!document.querySelector('.co-chat-only .fe-composer textarea')",
+        ),
+      "the employee's conversation",
+    );
+  };
   const text = (phrase) =>
     until(
       () =>
@@ -496,82 +514,82 @@ try {
   );
   await text("Do people need a card to order? (yes / no)");
 
-  // The desk (2026-11-06): Home as Chip's conversation, with the shift's state in its header and today's round in the
-  // thread. Collapse all folds the thread; Overview returns to the cards.
-  await click("Back to chat");
+  // The desk greets the owner and shows the shift's state; today's round is a message in the employee's conversation.
+  // Collapse all folds that thread; Overview, on the desk, returns to the cards.
+  await click("Back to the desk");
   await until(
-    () => evaluate("!!document.querySelector('.co-desk .co-conversation')"),
+    () => evaluate("!!document.querySelector('.hz-desk h2')"),
     "the desk",
   );
+  assert.match(
+    await evaluate("document.querySelector('.hz-desk h2').innerText"),
+    /^Good (morning|afternoon|evening)\./,
+  );
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.hz-desk .co-desk-shift')?.innerText.includes('On shift')",
+      ),
+    "shift state on the desk",
+  );
+  await openChat();
   await until(
     () =>
       evaluate(
         "document.querySelector('.co-desk-shift')?.innerText.includes('On shift')",
       ),
-    "shift state in the header",
+    "shift state in the conversation's toolbar",
   );
   assert.match(
     await evaluate("document.querySelector('.co-desk-shift').innerText"),
     /1 of 3 done/,
   );
-  assert.equal(
-    await evaluate(
-      "!!document.querySelector('.co-desk .fe-thread .co-round-msg')",
-    ),
-    true,
+  // The thread loads after the toolbar, so the round is waited for.
+  await until(
+    () =>
+      evaluate(
+        "!!document.querySelector('.co-chat-only .fe-thread .co-round-msg')",
+      ),
     "Today's round is a message in the thread",
   );
   assert.equal(
     await evaluate(
-      "document.querySelectorAll('.co-desk .co-round-msg .co-shift-jobs li').length",
+      "document.querySelectorAll('.co-chat-only .co-round-msg .co-shift-jobs li').length",
     ),
     2,
   );
   assert.match(
     await evaluate(
-      "document.querySelector('.co-desk .co-round-msg').innerText",
+      "document.querySelector('.co-chat-only .co-round-msg').innerText",
     ),
     /Here’s what I’d do today/,
   );
   // The employee answers your approvals in the chat (ADR 0185): the ladder, then the shift, then the round.
   assert.match(
     await evaluate(
-      "document.querySelector('.co-desk [aria-label$=\"on the approved goal ladder\"]')?.innerText ?? ''",
+      "document.querySelector('.co-chat-only [aria-label$=\"on the approved goal ladder\"]')?.innerText ?? ''",
     ),
     /Thanks, that’s our plan/,
   );
   assert.match(
     await evaluate(
-      "document.querySelector('.co-desk [aria-label$=\"on starting the shift\"]')?.innerText ?? ''",
+      "document.querySelector('.co-chat-only [aria-label$=\"on starting the shift\"]')?.innerText ?? ''",
     ),
     /I’m on shift\. Each morning at .* I’ll read your goal ladder/,
   );
   assert.equal(
     await evaluate(
-      "(() => { const a = document.querySelector('.co-desk [aria-label$=\"on starting the shift\"]'), b = document.querySelector('.co-desk .co-round-msg'); return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })()",
+      "(() => { const a = document.querySelector('.co-chat-only [aria-label$=\"on starting the shift\"]'), b = document.querySelector('.co-chat-only .co-round-msg'); return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })()",
     ),
     true,
     "The shift is acknowledged before the round arrives",
   );
   await evaluate(
-    "document.querySelector('.co-desk [aria-label$=\"on the approved goal ladder\"]').scrollIntoView({ block: 'start' })",
+    "document.querySelector('.co-chat-only [aria-label$=\"on the approved goal ladder\"]').scrollIntoView({ block: 'start' })",
   );
   await capture("desk-acknowledgements");
-  assert.match(
-    await evaluate(
-      "document.querySelector('.co-desk .co-team-note').innerText",
-    ),
-    /I’m on shift; my next round is/,
-  );
-  assert.equal(
-    await evaluate(
-      "getComputedStyle(document.querySelector('.co-desk .co-team-note-line.free') ?? document.body).display === 'none' || !document.querySelector('.co-desk .co-team-note-line.free')",
-    ),
-    true,
-    "On shift, the note does not say it is free",
-  );
   await evaluate(
-    "document.querySelector('.co-desk .co-round-msg').scrollIntoView({ block: 'start' })",
+    "document.querySelector('.co-chat-only .co-round-msg').scrollIntoView({ block: 'start' })",
   );
   await capture("desk-morning-round");
   // Answer puts the employee's question into the message box.
@@ -579,28 +597,28 @@ try {
   await until(
     () =>
       evaluate(
-        "document.querySelector('.co-desk .fe-composer textarea').value.startsWith('About your question')",
+        "document.querySelector('.co-chat-only .fe-composer textarea').value.startsWith('About your question')",
       ),
     "question quoted in the message box",
   );
   assert.equal(
-    await evaluate("!!document.querySelector('.co-desk .co-shift-quick')"),
+    await evaluate("!!document.querySelector('.co-chat-only .co-shift-quick')"),
     false,
     "No start form in the thread",
   );
   // Personality (ADR 0184): the role's soul by default, edited per employee from Context & settings.
   await evaluate(
-    "document.querySelector('.co-desk .co-private-context').open = true",
+    "document.querySelector('.co-chat-only .co-private-context').open = true",
   );
   await until(
     () =>
       evaluate(
-        "document.querySelector('.co-desk .co-personality textarea')?.value.includes('You are a colleague, not a tool.')",
+        "document.querySelector('.co-chat-only .co-personality textarea')?.value.includes('You are a colleague, not a tool.')",
       ),
     "default personality",
   );
   await fill(
-    ".co-desk .co-personality textarea",
+    ".co-chat-only .co-personality textarea",
     "Cheerful and brief. Always say how long a job takes.",
   );
   await click("Save personality");
@@ -618,17 +636,19 @@ try {
   // About you (ADR 0185): each person's own, beside the company everyone shares.
   await until(
     () =>
-      evaluate("!!document.querySelector('.co-desk .co-about-you textarea')"),
+      evaluate(
+        "!!document.querySelector('.co-chat-only .co-about-you textarea')",
+      ),
     "about you",
   );
   assert.match(
     await evaluate(
-      "document.querySelector('.co-desk .co-about-company').innerText",
+      "document.querySelector('.co-chat-only .co-about-company').innerText",
     ),
     /Everyone here shares this/,
   );
   await fill(
-    ".co-desk .co-about-you textarea",
+    ".co-chat-only .co-about-you textarea",
     "Call me Sam. I like short updates before 9.",
   );
   await click("Save about you");
@@ -641,17 +661,28 @@ try {
     "Call me Sam. I like short updates before 9.",
   );
   await evaluate(
-    "document.querySelector('.co-desk .co-private-context').open = false",
+    "document.querySelector('.co-chat-only .co-private-context').open = false",
   );
   await click("Collapse all");
   await until(
     () =>
       evaluate(
-        "[...document.querySelectorAll('.co-desk .fe-thread details')].every((d) => !d.open)",
+        // A single result keeps its draft open, folded to its first lines (docs/adr/0199).
+        "[...document.querySelectorAll('.co-chat-only .fe-thread details:not([data-keep-open])')].every((d) => !d.open)",
       ),
     "folded thread",
   );
   await click("Expand all");
+  // Home opens on the overview in this fixture (the home-start preference); the desk's own Overview button is the way
+  // back to it from the desk.
+  await evaluate(
+    "document.querySelector('.co-navigation button[aria-label=\"Home\"]').click()",
+  );
+  await click("Back to the desk");
+  await until(
+    () => evaluate("!!document.querySelector('.hz-desk')"),
+    "the desk again",
+  );
   await click("Overview");
   await until(
     () =>
@@ -1054,12 +1085,13 @@ try {
     )
       return rounds[2];
   }, "the final round reflects the current owner directions");
-  await click("Back to chat");
-  const currentProposal = `.co-desk [data-round-id="${currentRound.id}"] .co-shift-jobs > li:first-child button.co-primary`;
+  await click("Back to the desk");
+  await openChat();
+  const currentProposal = `.co-chat-only [data-round-id="${currentRound.id}"] .co-shift-jobs > li:first-child button.co-primary`;
   await until(
     () =>
       evaluate(`!!document.querySelector(${JSON.stringify(currentProposal)})`),
-    "current proposal appears on the Desk",
+    "current proposal appears in the conversation",
   );
   await evaluate(
     `document.querySelector(${JSON.stringify(currentProposal)}).click()`,
@@ -1074,15 +1106,12 @@ try {
   assert.equal(
     originalRoundId,
     currentRound.id,
-    "The Desk opens the current saved round",
+    "The conversation opens the current saved round",
   );
   const originalArtifact = (await dashboard()).data.artifacts.find(
     (item) => item.taskId === originalRoundId,
   );
   assert.match(originalArtifact.body, /starter kit has everything/);
-  await evaluate(
-    "[...document.querySelectorAll('.co-task-panels button')].find(b=>b.textContent==='Chat').click()",
-  );
   await fill(
     ".co-task-composer textarea",
     "We already have enough sponsors. Replace that priority with repair capacity. Draft a volunteer repair shift invitation and measure confirmed repair leads.",
@@ -1153,7 +1182,7 @@ try {
   );
   await text("Help get our workshop tools ready");
   await evaluate(
-    "[...document.querySelectorAll('.co-task-panels button')].find(b=>b.textContent==='Evidence').click()",
+    "[...document.querySelectorAll('.co-work-window details')].find(d=>d.querySelector(':scope > summary')?.textContent==='Evidence').open=true",
   );
   await until(
     () =>
@@ -1177,12 +1206,8 @@ try {
   // A correction typed in the employee chat (docs/adr/0189-revise-from-chat.md). Every draft still waiting here used
   // knowledge the owner has since changed; a revision would be refused, so chat does not offer one.
   await send("Page.navigate", { url: url + "/" });
-  await click("Back to chat");
-  await until(
-    () =>
-      evaluate("!!document.querySelector('.co-desk .fe-composer textarea')"),
-    "the desk composer",
-  );
+  await click("Back to the desk");
+  await openChat();
   const stale = (await dashboard()).data;
   const waiting = stale.artifacts.filter(
     (a) =>
@@ -1195,7 +1220,7 @@ try {
     "Each waiting draft is listed as stale",
   );
   await fill(
-    ".co-desk .fe-composer textarea",
+    ".co-chat-only .fe-composer textarea",
     "Make it ten existing customers and call it an intro call.",
   );
   await idle();
@@ -1204,7 +1229,7 @@ try {
     false,
     "Stale drafts are not offered for revision",
   );
-  await fill(".co-desk .fe-composer textarea", "");
+  await fill(".co-chat-only .fe-composer textarea", "");
   assert.deepEqual(errors, []);
   await fs.writeFile(
     path.join(repo, "test-results/marketing-shift-browser.json"),

@@ -299,6 +299,10 @@ try {
     () => evaluate("!!document.querySelector('.co-job-receipt summary')"),
     "saved execution receipt available",
   );
+  // In the conversation the receipt sits behind the result's More (docs/adr/0199).
+  await evaluate(
+    "document.querySelector('.co-job-card:has(.co-job-receipt) .co-job-more-toggle[aria-expanded=\"false\"]')?.click()",
+  );
   await evaluate("document.querySelector('.co-job-receipt summary').click()");
   await until(
     () =>
@@ -599,7 +603,7 @@ try {
     "history detail survives reload",
   );
   await evaluate(
-    "document.querySelector('button[aria-label=\"Close work\"]').click()",
+    "document.querySelector('.co-work-window header button').click()",
   );
   await until(
     () =>

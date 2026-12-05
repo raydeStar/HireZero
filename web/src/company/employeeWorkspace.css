@@ -77,9 +77,6 @@
   min-width: 0;
   border-inline-start: 1px solid var(--fe-line);
 }
-.co-workspace .fe-cockpit-dock > .co-work-queue {
-  width: 100%;
-}
 .co-workspace .co-work-queue .fe-cockpit-head {
   padding: 10px 12px 6px;
   min-height: 47px;
@@ -362,12 +359,6 @@
   .co-workspace {
     grid-template-columns: var(--fe-rail-w) var(--co-team-width) minmax(0, 1fr);
   }
-  .co-workspace.with-cockpit {
-    grid-template-columns: var(--fe-rail-w) var(--co-team-width) minmax(0, 1fr) min(
-        var(--fe-cockpit-w),
-        max(240px, 31vw)
-      );
-  }
   .co-workspace.co-team-compact {
     --co-team-width: 56px;
   }
@@ -405,21 +396,11 @@
     display: none;
   }
 }
-.co-task-panels,
 .co-composer-target {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-}
-.co-task-panels {
-  flex: none;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--fe-line);
-}
-.co-workspace .co-task-panels button {
-  font-size: var(--fe-t-s);
-  padding: 4px 7px;
 }
 .co-task-conversation article {
   padding: 10px;

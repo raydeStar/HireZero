@@ -684,7 +684,11 @@ function Numbers({
         employeeId: employee.id,
         name: week,
         expectedVersion: existing?.version ?? 0,
-        body: JSON.stringify(entries.map((v) => ({ name: v.name, value: Number(v.text) }))),
+        // The week's other numbers, such as ones Stats tracks (docs/adr/0202), are kept as they were.
+        body: JSON.stringify([
+          ...(existing?.values ?? []).filter((v) => !steps.some((s) => s.toLowerCase() === v.name.toLowerCase())),
+          ...entries.map((v) => ({ name: v.name, value: Number(v.text) })),
+        ]),
       });
       setSaved("Saved.");
       await refresh();

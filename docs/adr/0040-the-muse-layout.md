@@ -1,6 +1,7 @@
 # 0040: The Muse layout for the company workspace
 
-Status: Accepted.
+Status: Accepted. The pinned cockpit and the work window beside the chat were superseded by
+[ADR 0199](0199-the-stream-desk-and-item-reader.md): the queue is a sheet and an open item is a full screen.
 
 ## Context
 

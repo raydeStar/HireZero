@@ -15,6 +15,8 @@ import {
   pageDiagnosis,
   pageIdle,
   waiter,
+  queueClose,
+  queueOpen,
 } from "./browser-smoke-wait.mjs";
 const repo = path.resolve(import.meta.dirname, "..");
 const temporary = await fs.mkdtemp(
@@ -380,12 +382,15 @@ try {
       ),
     "Stop is offered",
   );
-  assert.ok(
-    await evaluate(
-      `!!document.querySelector('[aria-label="Running plans"] [data-plan-id="${third.id}"]')`,
-    ),
+  await until(
+    () =>
+      evaluate(
+        queueOpen +
+          `,!!document.querySelector('[aria-label="Running plans"] [data-plan-id="${third.id}"]')`,
+      ),
     "a running plan is under Working on",
   );
+  await evaluate(queueClose);
   await press(third.id, "Stop");
   await until(
     async () =>

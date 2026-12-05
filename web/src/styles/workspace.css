@@ -23,10 +23,6 @@
 .dev-app .dev-chat-only > .fe-chat {
   flex: 1;
 }
-.dev-app .fe-chat-and-work > .fe-window {
-  border-left: 1px solid var(--fe-line);
-  border-radius: 0;
-}
 .dev-app .fe-view {
   overflow: auto;
   padding: 28px 32px;
@@ -62,10 +58,6 @@
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.dev-app .fe-window {
-  min-height: 0;
-  overflow: hidden;
 }
 .dev-app .fe-window-body {
   overflow: auto;

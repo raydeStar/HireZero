@@ -180,6 +180,9 @@ public sealed class MarketingModule : IEmployeeModule
             Soul = MarketingSoul.Text,
         };
 
+    public EmployeeChart[] StatsCharts(IReadOnlyDictionary<string, string> departmentContext) =>
+        MarketingLadder.StatsCharts(departmentContext);
+
     public string ValidateInput(string skill, string input) =>
         skill == Draft ? new MarketingBriefPolicy().Validate(input) : input;
 

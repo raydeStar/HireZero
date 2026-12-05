@@ -296,17 +296,19 @@ try {
   // Yes says what it does before it does it: the model, and the most the first draft can cost.
   await text("Yes writes one private draft using");
   assert.match(
-    await evaluate("document.querySelector('.co-onboard .co-goal-run-details').textContent"),
+    await evaluate(
+      "document.querySelector('.co-onboard .co-goal-run-details').textContent",
+    ),
     /One private draft · (up to \$\d+\.\d\d|included usage) · \d+s local deadline\./,
   );
   await capture("onboarding-offer");
 
-  // Yes: the first teammate starts on a draft and HireZero steps aside; Home becomes their chat.
+  // Yes: the first teammate starts on a draft and HireZero steps aside; Home becomes the desk, with them on the team.
   await click("Yes, bring them in");
   await until(
     () =>
       evaluate(
-        "!!document.querySelector('.co-desk-head') && !document.querySelector('.co-onboard')",
+        "!!document.querySelector('.hz-desk') && !document.querySelector('.co-onboard')",
       ),
     "the desk with the first teammate",
   );
@@ -330,7 +332,9 @@ try {
     "what the owner needs shapes the first draft",
   );
   assert.match(
-    await evaluate("document.querySelector('.co-desk-head').innerText"),
+    await evaluate(
+      "[...document.querySelectorAll('.co-team-person-row')].map(row=>row.innerText).join(' | ')",
+    ),
     /Marketing partner/,
   );
   await capture("onboarding-handoff");

@@ -1,9 +1,7 @@
 import { customerView, tokens, tokensUsed } from "./audience";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
-  Check,
   ChevronDown,
-  ChevronUp,
   CircleAlert,
   Clock3,
   GripVertical,
@@ -13,6 +11,8 @@ import {
   Plus,
   X,
 } from "lucide-react";
+import { roleIdentity } from "../roles/company";
+import { employeeLabel } from "./voice";
 import { api } from "../lib/api";
 import type { Snapshot, Work } from "./api";
 import { shortId, taskState, workName } from "./labels";
@@ -150,12 +150,16 @@ export function Cockpit({
   needsError = "",
   needsLoading = false,
   onRetryNeeds,
+  dismissed = [],
+  onDismissed,
 }: {
   snapshot: Snapshot;
   needs: Need[];
   scope?: string;
   priority: WorkPriority;
   onPriority: (order: WorkPriority) => void;
+  dismissed?: string[];
+  onDismissed?: (keys: string[]) => void;
   busy: boolean;
   run: (action: string, fields: Record<string, unknown>) => Promise<unknown>;
   onOpenWork: (task: Work) => void;
@@ -170,7 +174,6 @@ export function Cockpit({
   const { canWork } = useMemberAccess();
   const d = snapshot.data;
   const [everyone, setEveryone] = useState(false);
-  const [reorder, setReorder] = useState(false);
   const [dragging, setDragging] = useState<{ group: PriorityGroup; id: string }>();
   const [target, setTarget] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -178,12 +181,23 @@ export function Cockpit({
     next: false,
     review: false,
     ready: false,
-    done: true,
   });
   const now = useNow(15_000);
   const owner = everyone ? undefined : scope;
   const mine = (employeeId?: string) => !owner || employeeId === owner;
   const nameOf = (id?: string) => d.employees.find((e) => e.id === id)?.name ?? "Former employee";
+  // In Everyone, each item carries its employee's role in the role's colour, so the fronts are told apart at a glance.
+  const who = (id?: string) => {
+    const e = d.employees.find((x) => x.id === id);
+    if (!e) return { label: "Former employee", style: undefined };
+    const role = e.roleTitle || d.roles.find((r) => r.id === e.roleId)?.name || "";
+    const hue = roleIdentity(e.roleId)?.hue;
+    return {
+      label: employeeLabel(e.name, role).lead,
+      style: hue === undefined ? undefined : ({ "--hz-hue": String(hue) } as CSSProperties),
+    };
+  };
+  const tagged = everyone || !scope;
   const title = (entry: QueueEntry) => entry.need?.title ?? queueTaskTitle(snapshot, entry.task!);
   const asEntry = (task: Work): QueueEntry => ({ id: task.id, employeeId: task.employeeId, task });
   const full: Record<PriorityGroup, QueueEntry[]> = {
@@ -194,7 +208,7 @@ export function Cockpit({
   for (const need of needs) {
     const task = need.taskId ? d.tasks.find((item) => item.id === need.taskId) : undefined;
     if (optionalDraftReview(snapshot, need)) {
-      if (mine(need.employeeId ?? task?.employeeId))
+      if (mine(need.employeeId ?? task?.employeeId) && !dismissed.includes(need.key))
         ready.push({ id: `need:${need.key}`, task, need, employeeId: need.employeeId ?? task?.employeeId });
       continue;
     }
@@ -207,13 +221,9 @@ export function Cockpit({
   const working = d.tasks.filter((task) => mine(task.employeeId) && inWorkGroup(snapshot, task, "progress"));
   // Approved plans run here too (docs/adr/0194); they open at their card in the employee's conversation.
   const runningPlans = (d.sealedPlans ?? []).filter((plan) => plan.state === "running" && mine(plan.employeeId));
-  const done = d.tasks
-    .filter(
-      (task) =>
-        mine(task.employeeId) && inWorkGroup(snapshot, task, "done") && !(task.meetingId && task.state === "completed"),
-    )
-    .slice(-5)
-    .reverse();
+  const hiddenDrafts = needs.filter(
+    (need) => dismissed.includes(need.key) && mine(need.employeeId) && optionalDraftReview(snapshot, need),
+  ).length;
   const review = visible("review");
   const next = visible("next");
   const move = (group: PriorityGroup, from: string, to: string) => {
@@ -271,7 +281,8 @@ export function Cockpit({
       <li
         key={entry.id}
         data-work-id={task?.id}
-        className={target === entry.id ? "co-queue-drop" : undefined}
+        className={(target === entry.id ? "co-queue-drop" : "") + (tagged ? " co-queue-tagged" : "") || undefined}
+        style={tagged ? who(entry.employeeId).style : undefined}
         onDragOver={
           group
             ? (event) => {
@@ -294,11 +305,19 @@ export function Cockpit({
         }
       >
         {group && (
-          <span
-            aria-hidden="true"
+          // Drag to reorder; with the keyboard, Alt+Up and Alt+Down. Only this browser's order changes.
+          <button
+            type="button"
             className="co-queue-grip"
             draggable
+            aria-label={`Move ${title(entry)}: drag, or press Alt+Up or Alt+Down`}
             title="Drag to reorder"
+            onKeyDown={(event) => {
+              if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+              event.preventDefault();
+              const other = list[index + (event.key === "ArrowUp" ? -1 : 1)];
+              if (other) move(group, entry.id, other.id);
+            }}
             onDragStart={(event) => {
               event.dataTransfer.setData("text/plain", entry.id);
               event.dataTransfer.effectAllowed = "move";
@@ -306,15 +325,20 @@ export function Cockpit({
             }}
             onDragEnd={endDrag}
           >
-            <GripVertical size={16} />
-          </span>
+            <GripVertical size={16} aria-hidden="true" />
+          </button>
         )}
         <button className="fe-up-next-title" onClick={() => (need ? onOpenNeed(need) : onOpenWork(task!))}>
           <span>{title(entry)}</span>
           <WorkContext snapshot={snapshot} taskId={task?.id ?? need?.taskId} />
           <small>
             {number && <span className="co-short-id">{number}</span>}
-            {entry.employeeId && `${nameOf(entry.employeeId)} · `}
+            {entry.employeeId &&
+              (tagged ? (
+                <span className="co-queue-who">{who(entry.employeeId).label}</span>
+              ) : (
+                `${nameOf(entry.employeeId)} · `
+              ))}
             {tone ? (
               <span className={"co-state-chip co-state-" + tone}>
                 {dependencies.length > 0 && <LockKeyhole size={11} aria-hidden="true" />}
@@ -326,25 +350,17 @@ export function Cockpit({
             {task && !need && when(task)}
           </small>
         </button>
-        {group && reorder && (
-          <span className="co-queue-moves">
-            <button
-              aria-label={`Move ${title(entry)} up`}
-              disabled={index === 0}
-              onClick={() => move(group, entry.id, list[index - 1]!.id)}
-            >
-              <ChevronUp size={14} />
-            </button>
-            <button
-              aria-label={`Move ${title(entry)} down`}
-              disabled={index === list.length - 1}
-              onClick={() => move(group, entry.id, list[index + 1]!.id)}
-            >
-              <ChevronDown size={14} />
-            </button>
-          </span>
+        {optional && onDismissed && need && (
+          <button
+            className="fe-icon-button co-queue-dismiss"
+            aria-label={`Dismiss ${title(entry)} from the queue`}
+            title="Dismiss from the queue. The draft stays in its conversation."
+            onClick={() => onDismissed([...dismissed, need.key])}
+          >
+            <X size={13} />
+          </button>
         )}
-        {cancel && !(group && reorder) && (
+        {cancel && (
           <button
             className="fe-icon-button"
             aria-label={`Cancel ${title(entry)} for ${nameOf(task.employeeId)}`}
@@ -391,127 +407,120 @@ export function Cockpit({
         ) : (
           <span>Everyone</span>
         )}
-        <button className="co-queue-reorder" aria-pressed={reorder} onClick={() => setReorder(!reorder)}>
-          <ListOrdered size={14} aria-hidden="true" /> Reorder
-        </button>
       </div>
       <p className="co-hidden-label" role="status">
         {announcement}
       </p>
       <div className="fe-cockpit-body">
-        <section
-          className={"fe-cockpit-section fe-working-on" + (working.length || runningPlans.length ? " active" : "")}
-          aria-label="Working on"
-        >
-          <h3>Working on</h3>
-          {working.length > 0 && (
-            <ol className="fe-up-next">{working.map((task, index) => row(asEntry(task), [], index))}</ol>
-          )}
-          {runningPlans.length > 0 && (
-            <ol className="fe-up-next" aria-label="Running plans">
-              {runningPlans.map((plan) => (
-                <li key={plan.id} data-plan-id={plan.id}>
-                  <button
-                    className="fe-up-next-title"
-                    onClick={() =>
-                      onOpenNeed({
-                        kind: "sealed-plan",
-                        title: plan.title,
-                        detail: "",
-                        employeeId: plan.employeeId,
-                        threadId: plan.threadId,
-                        targetId: plan.id,
-                        key: "sealed-plan:" + plan.id,
-                        priority: "normal",
-                      })
-                    }
+        {/* Only what can be acted on now (owner, 2026-12-04): an empty section is left out, and finished work is
+            in Team work and each employee's Work, not here. */}
+        {(working.length > 0 || runningPlans.length > 0) && (
+          <section className="fe-cockpit-section fe-working-on active" aria-label="Working on">
+            <h3>Working on</h3>
+            {working.length > 0 && (
+              <ol className="fe-up-next">{working.map((task, index) => row(asEntry(task), [], index))}</ol>
+            )}
+            {runningPlans.length > 0 && (
+              <ol className="fe-up-next" aria-label="Running plans">
+                {runningPlans.map((plan) => (
+                  <li
+                    key={plan.id}
+                    data-plan-id={plan.id}
+                    className={tagged ? "co-queue-tagged" : undefined}
+                    style={tagged ? who(plan.employeeId).style : undefined}
                   >
-                    <span>{plan.title}</span>
-                    <small>
-                      {(everyone ? nameOf(plan.employeeId) + " · " : "") +
-                        `Plan · step ${Math.min(plan.next + 1, plan.through + 1)} of ${plan.through + 1}` +
-                        (d.workControl?.paused ? " · paused" : "")}
-                    </small>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-          {!working.length && !runningPlans.length && <p className="fe-cockpit-clear">Nothing is running.</p>}
-        </section>
-        <section className="fe-cockpit-section" aria-label="Up next">
-          {sectionHeader("next", "Up next", next.length)}
-          <div id="co-queue-next" hidden={folded.next}>
-            {next.length ? (
-              <ol className="fe-up-next">{next.map((item, index) => row(item, next, index, "next"))}</ol>
-            ) : (
-              <p className="fe-cockpit-clear">Nothing is queued.</p>
-            )}
-          </div>
-        </section>
-        <section className="fe-cockpit-section co-needs" aria-label={canWork ? "Needs you" : "Needs attention"}>
-          {sectionHeader("review", canWork ? "Needs you" : "Needs attention", needsError ? "?" : review.length)}
-          <div id="co-queue-review" hidden={folded.review}>
-            {needsError ? (
-              <div className="co-needs-error" role="status">
-                <p>
-                  {needsError} {needs.length > 0 && "Showing the last checked items."}
-                </p>
-                <button disabled={needsLoading} onClick={onRetryNeeds}>
-                  Retry needs
-                </button>
-              </div>
-            ) : (
-              needsLoading && (
-                <p className="fe-cockpit-clear" role="status">
-                  Checking items needing attention…
-                </p>
-              )
-            )}
-            {review.length ? (
-              <ol className="fe-up-next">{review.map((item, index) => row(item, review, index, "review"))}</ol>
-            ) : (
-              !needsError && !needsLoading && <p className="fe-cockpit-clear">No decisions waiting.</p>
-            )}
-          </div>
-        </section>
-        {ready.length > 0 && (
-          <section className="fe-cockpit-section" aria-label="Drafts ready">
-            {sectionHeader("ready", "Drafts ready", ready.length)}
-            <div id="co-queue-ready" hidden={folded.ready}>
-              <ol className="fe-up-next">{ready.map((item, index) => row(item, ready, index))}</ol>
-            </div>
-          </section>
-        )}
-        <section className="fe-cockpit-section" aria-label="Just done">
-          {sectionHeader("done", "Just done", done.length)}
-          <div id="co-queue-done" hidden={folded.done}>
-            {done.length ? (
-              <ol className="fe-up-next done">
-                {done.map((task) => (
-                  <li key={task.id}>
-                    <button className="fe-up-next-title" onClick={() => onOpenWork(task)}>
-                      {task.state === "completed" ? (
-                        <Check size={14} className="fe-done-check" />
-                      ) : (
-                        <CircleAlert size={14} className="dev-task-failed" />
-                      )}
-                      <span className="fe-done-text">
-                        <span>{queueTaskTitle(snapshot, task)}</span>
-                        <WorkContext snapshot={snapshot} taskId={task.id} />
-                        <small>
-                          {nameOf(task.employeeId)} · {taskState(task.state)}
-                        </small>
-                      </span>
+                    <button
+                      className="fe-up-next-title"
+                      onClick={() =>
+                        onOpenNeed({
+                          kind: "sealed-plan",
+                          title: plan.title,
+                          detail: "",
+                          employeeId: plan.employeeId,
+                          threadId: plan.threadId,
+                          targetId: plan.id,
+                          key: "sealed-plan:" + plan.id,
+                          priority: "normal",
+                        })
+                      }
+                    >
+                      <span>{plan.title}</span>
+                      <small>
+                        {tagged && <span className="co-queue-who">{who(plan.employeeId).label}</span>}
+                        {`Plan · step ${Math.min(plan.next + 1, plan.through + 1)} of ${plan.through + 1}` +
+                          (d.workControl?.paused ? " · paused" : "")}
+                      </small>
                     </button>
                   </li>
                 ))}
               </ol>
-            ) : (
-              <p className="fe-cockpit-clear">No completed work yet.</p>
             )}
-          </div>
-        </section>
+          </section>
+        )}
+        {next.length > 0 && (
+          <section className="fe-cockpit-section" aria-label="Up next">
+            {sectionHeader("next", "Up next", next.length)}
+            <div id="co-queue-next" hidden={folded.next}>
+              <ol className="fe-up-next">{next.map((item, index) => row(item, next, index, "next"))}</ol>
+            </div>
+          </section>
+        )}
+        {(review.length > 0 || !!needsError || needsLoading) && (
+          <section className="fe-cockpit-section co-needs" aria-label={canWork ? "Needs you" : "Needs attention"}>
+            {sectionHeader("review", canWork ? "Needs you" : "Needs attention", needsError ? "?" : review.length)}
+            <div id="co-queue-review" hidden={folded.review}>
+              {needsError ? (
+                <div className="co-needs-error" role="status">
+                  <p>
+                    {needsError} {needs.length > 0 && "Showing the last checked items."}
+                  </p>
+                  <button disabled={needsLoading} onClick={onRetryNeeds}>
+                    Retry needs
+                  </button>
+                </div>
+              ) : (
+                needsLoading &&
+                !review.length && (
+                  <p className="fe-cockpit-clear" role="status">
+                    Checking items needing attention…
+                  </p>
+                )
+              )}
+              {review.length > 0 && (
+                <ol className="fe-up-next">{review.map((item, index) => row(item, review, index, "review"))}</ol>
+              )}
+            </div>
+          </section>
+        )}
+        {(ready.length > 0 || hiddenDrafts > 0) && (
+          <section className="fe-cockpit-section" aria-label="Drafts ready">
+            {sectionHeader("ready", "Drafts ready", ready.length)}
+            <div id="co-queue-ready" hidden={folded.ready}>
+              {ready.length > 0 && (
+                <ol className="fe-up-next">{ready.map((item, index) => row(item, ready, index))}</ol>
+              )}
+              {hiddenDrafts > 0 && onDismissed && (
+                <button
+                  className="co-link co-queue-undismiss"
+                  onClick={() =>
+                    onDismissed(
+                      dismissed.filter((key) => !needs.some((need) => need.key === key && mine(need.employeeId))),
+                    )
+                  }
+                >
+                  Show {hiddenDrafts} dismissed {hiddenDrafts === 1 ? "draft" : "drafts"}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {!working.length &&
+          !runningPlans.length &&
+          !next.length &&
+          !review.length &&
+          !ready.length &&
+          !needsError &&
+          !needsLoading && <p className="fe-cockpit-clear co-queue-clear">Nothing needs you right now.</p>}
         {customerView()
           ? tokensUsed(d) > 0 && <p className="co-cockpit-foot">Model use: {tokens(tokensUsed(d))}</p>
           : spend &&

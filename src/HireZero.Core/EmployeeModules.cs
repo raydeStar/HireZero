@@ -50,7 +50,14 @@ public interface IEmployeeModule
     // Checks a sealed plan's scope and step inputs before it is saved (docs/adr/0198). Throw WorkspaceException to
     // refuse it. Core has already checked the step kinds, input fields and size against the manifest.
     void ValidatePlan(SealedPlanProposal proposal) { }
+
+    // Charts the role puts first on its employee's Stats page, from the employee's approved department context
+    // (docs/adr/0200-stats-charts-in-the-company.md). Measures name weekly numbers; Core adds one chart per number after.
+    EmployeeChart[] StatsCharts(IReadOnlyDictionary<string, string> departmentContext) => [];
 }
+
+// A chart a role suggests: a key unique within the role, one of Core's chart kinds, a title and its numbers in order.
+public sealed record EmployeeChart(string Key, string Kind, string Title, string[] Measures);
 
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
 public sealed class EmployeeModuleAttribute(Type moduleType) : Attribute

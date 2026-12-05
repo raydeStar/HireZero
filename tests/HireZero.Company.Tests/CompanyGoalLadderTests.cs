@@ -218,7 +218,11 @@ public sealed class CompanyGoalLadderTests : IDisposable
                 },
                 record with
                 {
-                    Body = Body([.. Enumerable.Range(0, 9).Select(i => new CompanyMeasure("Step " + i, i))]),
+                    Body = Body([
+                        .. Enumerable
+                            .Range(0, CompanyStore.ReadingMeasures + 1)
+                            .Select(i => new CompanyMeasure("Step " + i, i)),
+                    ]),
                 },
                 record with
                 {

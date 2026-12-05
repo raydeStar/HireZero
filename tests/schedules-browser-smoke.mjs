@@ -648,63 +648,51 @@ try {
   await evaluate(
     `(()=>{const el=document.querySelector('.co-artifact-editor textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,${JSON.stringify(correctedOccurrence)});el.dispatchEvent(new Event('input',{bubbles:true}));})()`,
   );
-  // Split chat deliberately starts at 1600px; narrower desktops keep the copy readable in one pane.
-  await send("Emulation.setDeviceMetricsOverride", {
-    width: 1700,
-    height: 1000,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
-  await until(
-    () => evaluate("innerWidth >= 1600"),
-    "wide desktop for explicit split chat",
-  );
+  // The item and its conversation are separate screens (docs/adr/0199); an unsaved edit follows the task between them.
   await evaluate(
-    "document.querySelector('[aria-label=\"Show in chat\"]').click()",
+    "[...document.querySelectorAll('.co-work-window header button')].find(b=>b.textContent.trim()==='Open the conversation').click()",
   );
   await until(
     () =>
       evaluate(
-        "!!document.querySelector('.co-chat-and-work') && !!document.querySelector('[aria-label=\"Expand work\"]')",
+        "!document.querySelector('.co-work-window') && !!document.querySelector('.fe-composer') && !!document.querySelector('.co-artifact-editor textarea')",
       ),
-    "Split chat remains an explicit choice",
+    "The conversation replaces the open item",
   );
   assert.equal(
     await evaluate(
       "document.querySelector('.co-artifact-editor textarea').value",
     ),
     correctedOccurrence,
-    "Switching to split chat preserves the unsaved edit",
+    "Opening the conversation preserves the unsaved edit",
   );
   assert.equal(
     await evaluate(
       "(()=>{const form=document.querySelector('.co-composer-form');return form.scrollWidth<=form.clientWidth+1 && [...form.querySelectorAll('input,select,small')].every(el=>el.getBoundingClientRect().right<=form.getBoundingClientRect().right+1);})()",
     ),
     true,
-    "Model selection and help text fit the narrow composer",
+    "Model selection and help text fit the composer",
   );
-  await screenshot("recurring-result-split-chat.png");
-  await evaluate(
-    "document.querySelector('[aria-label=\"Expand work\"]').click()",
-  );
+  await screenshot("recurring-result-conversation.png");
+  await evaluate("history.back()");
   await until(
     () =>
       evaluate(
         "!!document.querySelector('.co-work-window') && !document.querySelector('.fe-composer')",
       ),
-    "Expand work returns to focused review",
+    "Going back returns to the open item",
   );
   assert.equal(
     await evaluate(
       "document.querySelector('.co-artifact-editor textarea').value",
     ),
     correctedOccurrence,
-    "Expanding work preserves the unsaved edit",
+    "Returning to the item preserves the unsaved edit",
   );
   await until(
     () =>
       evaluate("document.activeElement.classList.contains('co-work-window')"),
-    "Keyboard focus follows the expanded result",
+    "Keyboard focus follows the open item",
   );
   await send("Page.reload");
   await until(
@@ -1117,7 +1105,7 @@ try {
         backgroundEmployeeRuns: 2,
         savedResultOpened: true,
         fullWorkReviewByDefault: true,
-        splitComposerFits: true,
+        composerFits: true,
         expandPreservesOwnerEdit: true,
         recurringFeedbackSeparatelyApproved: true,
         recurringFeedbackPreservesSchedule: true,

@@ -3,7 +3,9 @@ import { canRepeatWork } from "./recurringWork";
 import { EmployeeSays, Working } from "./EmployeeSays";
 import { useMemberAccess } from "./MemberAccess";
 import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ChevronDown, ChevronUp, FileText, Maximize2, MoreHorizontal } from "lucide-react";
 import { DraftMarkdown } from "./DraftMarkdown";
+import { useFoldAll } from "./Fold";
 import { ProposalFeedback, useProposalFeedback } from "./ProposalFeedback";
 import { api, company, memberStorage } from "../lib/api";
 import type { Snapshot, Work } from "./api";
@@ -149,6 +151,9 @@ export function ConversationJob({
   const [editorNotice, setEditorNotice] = useState("");
   const [editing, setEditing] = useState(false);
   const [showCosts, setShowCosts] = useState(false);
+  // In the conversation a result is a short message: its preview and the next step, with everything else behind
+  // More (owner, 2026-12-04). The full-screen reader shows the card whole.
+  const [more, setMore] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
   const savedArtifacts = d.artifacts.filter((a) => a.taskId === t.id);
   const artifacts = [...savedArtifacts].reverse();
@@ -212,6 +217,46 @@ export function ConversationJob({
   const Said = approvedSay(employeeRole, t.skill);
   const approvedDraft =
     !focused && t.kind === "work" && !scheduledOccurrence && artifacts.find((a) => a.state === "approved");
+  const compact = !focused && artifacts.length > 0;
+  const canRefine = (a: (typeof artifacts)[number]) =>
+    canWork && !["canceled", "superseded"].includes(t.state) && a.state === "needs_review";
+  const nextStep = (a: (typeof artifacts)[number]) =>
+    canWork &&
+    t.kind !== "conversation" &&
+    (a.state === "needs_review"
+      ? ["awaiting_review", "blocked"].includes(t.state)
+      : a.state === "approved" && t.state === "awaiting_review");
+  // The compact card's own controls: ask for changes, open full screen, and More for the rest.
+  const compactActions = (a: (typeof artifacts)[number]) =>
+    compact && (
+      <>
+        {t.skill !== "company-plan" && canRefine(a) && (
+          <ArtifactRevision
+            key={`${a.id}:${a.version}`}
+            artifact={a}
+            busy={busy}
+            run={run}
+            onCreated={onOpenResult}
+            suggestedFeedback={draftRepairFeedback(draftChecks(employeeRole, a.body, t, d.tasks))}
+            canRevise={canRequestRevision(t, employeeRole)}
+          />
+        )}
+        {onOpenResult && (
+          <button type="button" className="co-job-open" title="Open full screen" onClick={() => onOpenResult(t)}>
+            <Maximize2 size={15} aria-hidden="true" /> Open
+          </button>
+        )}
+        <button
+          type="button"
+          className="co-job-more-toggle"
+          aria-expanded={more}
+          title={more ? "Hide sources, sharing, receipts and task tools" : "Sources, sharing, receipts and task tools"}
+          onClick={() => setMore(!more)}
+        >
+          <MoreHorizontal size={16} aria-hidden="true" /> {more ? "Less" : "More"}
+        </button>
+      </>
+    );
   return (
     <>
       {!focused && measured?.job.state === "dispatched" && (
@@ -220,17 +265,29 @@ export function ConversationJob({
         </EmployeeSays>
       )}
       <article
-        className="co-card co-job-card"
+        className={"co-card co-job-card" + (compact ? " co-job-compact" + (more ? " show-more" : "") : "")}
         data-task-id={t.id}
         data-task-state={t.state}
         aria-label={workTitle(snapshot, t) + " job"}
       >
-        {!focused && (
-          <b>
-            {t.revision ? "Revision · " : ""}
-            {workTitle(snapshot, t)} · {taskState(workState(snapshot, t), canWork)}
-          </b>
-        )}
+        {!focused &&
+          (compact ? (
+            <div className="co-job-head">
+              <FileText size={17} aria-hidden="true" />
+              <b>
+                {t.revision ? "Revision · " : ""}
+                {workTitle(snapshot, t)}
+              </b>
+              <span className={"co-job-status co-job-status-" + workState(snapshot, t)}>
+                {taskState(workState(snapshot, t), canWork)}
+              </span>
+            </div>
+          ) : (
+            <b>
+              {t.revision ? "Revision · " : ""}
+              {workTitle(snapshot, t)} · {taskState(workState(snapshot, t), canWork)}
+            </b>
+          ))}
         {t.revision && (
           <details aria-label="Revision request" open={!artifacts.length}>
             <summary>Requested changes</summary>
@@ -254,7 +311,7 @@ export function ConversationJob({
             <RevisionDiff before={original.body} after={artifacts[0].body} />
           </section>
         )}
-        {artifacts.length > 0 && onOpenResult && !focused && (
+        {artifacts.length > 0 && onOpenResult && !focused && !compact && (
           <button className="co-primary" onClick={() => onOpenResult(t)}>
             Read result
           </button>
@@ -281,7 +338,7 @@ export function ConversationJob({
             </div>
           ))}
         {scheduledOccurrence && (
-          <p>
+          <p className="co-job-schedule-note">
             This result belongs to an approved recurring schedule. Review its saved output below.{" "}
             <a
               href={`/?view=departments&section=schedules${company() ? `&company=${encodeURIComponent(company())}` : ""}`}
@@ -292,8 +349,15 @@ export function ConversationJob({
         )}
         {!savedResult && measuredJob}
         {artifacts.map((a, index) => (
-          <details className="co-artifact" key={a.id} data-artifact-id={a.id} tabIndex={-1} open={index === 0}>
-            <summary>
+          <details
+            className="co-artifact"
+            key={a.id}
+            data-artifact-id={a.id}
+            data-keep-open={compact && savedArtifacts.length === 1 ? "" : undefined}
+            tabIndex={-1}
+            open={index === 0}
+          >
+            <summary className={compact && savedArtifacts.length === 1 ? "co-artifact-single" : undefined}>
               <small>
                 {savedArtifacts.length > 1 && `Draft ${savedArtifacts.findIndex((saved) => saved.id === a.id) + 1} · `}
                 {a.state === "needs_review" ? "Draft ready" : artifactState(a.state, canWork)}
@@ -336,10 +400,11 @@ export function ConversationJob({
             ) : (
               <Report
                 body={a.body}
+                folded={!focused}
                 onEdit={canAuthor ? () => editCopy(a.body) : undefined}
                 busy={busy}
                 refine={
-                  canWork && !["canceled", "superseded"].includes(t.state) && a.state === "needs_review" ? (
+                  !compact && canRefine(a) ? (
                     <ArtifactRevision
                       key={`${a.id}:${a.version}`}
                       label="Refine draft"
@@ -356,59 +421,62 @@ export function ConversationJob({
             )}
             {/* What to do next, in plain words (dogfood, 2026-10-30): approve the draft, then mark the request done.
               The same commands and checks as the controls further down. */}
-            {canWork &&
-              index === 0 &&
-              t.kind !== "conversation" &&
-              (a.state === "needs_review"
-                ? ["awaiting_review", "blocked"].includes(t.state)
-                : a.state === "approved" && t.state === "awaiting_review") && (
-                <div className="co-next-step" role="group" aria-label="Next step">
-                  {a.state === "needs_review" ? (
-                    <>
-                      <p>
-                        {original ? (
-                          <>
-                            <b>Here’s the revised draft.</b> Approving it approves this revised version only; the
-                            original stays in your history, unapproved. I won’t post or send it anywhere.
-                          </>
-                        ) : (
-                          <>
-                            <b>Here’s my draft.</b> Copy it, download it or ask me for changes. Approve it when it’s
-                            final; I won’t post or send it anywhere.
-                          </>
-                        )}
-                      </p>
-                      <button
-                        className="co-primary"
-                        disabled={busy}
-                        onClick={() =>
-                          void run("artifact.review", {
-                            id: a.id,
-                            expectedVersion: a.version,
-                            digest: a.digest,
-                            decision: "approve",
-                          })
-                        }
-                      >
-                        {original ? "Approve revised draft" : "Approve draft"}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <p>
-                        <b>Approved.</b> Once you’ve used it, mark it done and I’ll close it out.
-                      </p>
-                      <button
-                        className="co-primary"
-                        disabled={busy}
-                        onClick={() => void run("task.complete", { id: t.id, expectedVersion: t.version })}
-                      >
-                        Mark as done
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
+            {index === 0 && nextStep(a) && (
+              <div className="co-next-step" role="group" aria-label="Next step">
+                {a.state === "needs_review" ? (
+                  <>
+                    <p>
+                      {original ? (
+                        <>
+                          <b>Here’s the revised draft.</b> Approving it approves this revised version only; the original
+                          stays in your history, unapproved. I won’t post or send it anywhere.
+                        </>
+                      ) : (
+                        <>
+                          <b>Here’s my draft.</b>{" "}
+                          {compact
+                            ? "Approve it when it’s final, or ask me for changes. I won’t post or send it anywhere."
+                            : "Copy it, download it or ask me for changes. Approve it when it’s final; I won’t post or send it anywhere."}
+                        </>
+                      )}
+                    </p>
+                    <button
+                      className="co-primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void run("artifact.review", {
+                          id: a.id,
+                          expectedVersion: a.version,
+                          digest: a.digest,
+                          decision: "approve",
+                        })
+                      }
+                    >
+                      {original ? "Approve revised draft" : "Approve draft"}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      <b>Approved.</b> Once you’ve used it, mark it done and I’ll close it out.
+                    </p>
+                    <button
+                      className="co-primary"
+                      disabled={busy}
+                      onClick={() => void run("task.complete", { id: t.id, expectedVersion: t.version })}
+                    >
+                      Mark as done
+                    </button>
+                  </>
+                )}
+                {compactActions(a)}
+              </div>
+            )}
+            {compact && index === 0 && !nextStep(a) && (
+              <div className="co-next-step co-job-actions" role="group" aria-label="Result actions">
+                {compactActions(a)}
+              </div>
+            )}
             {canManage && index === 0 && (
               <ProposalFeedback artifact={a} employeeName={employee.name} feedback={feedback} />
             )}
@@ -721,11 +789,14 @@ function Report({
   onEdit,
   busy = false,
   refine,
+  folded = false,
 }: {
   body: string;
   onEdit?: () => void;
   busy?: boolean;
   refine?: ReactNode;
+  // In the conversation a long draft starts as its first lines; the full-screen reader shows it whole.
+  folded?: boolean;
 }) {
   // A publishing reading ends with the exact call it allows ("Call: {json}", docs/adr/0017). It is shown apart from
   // the reading and formatted; the approved text itself is unchanged.
@@ -749,7 +820,8 @@ function Report({
   const sections = callAt >= 0 ? { draft: shown, notes: undefined } : splitDraftReview(shown);
   const usable = sections.notes ? sections.draft : body;
   const long = sections.draft.split(/\r?\n/).length > 14 || sections.draft.length > 1400;
-  const [full, setFull] = useState(true);
+  const [full, setFull] = useState(!folded);
+  useFoldAll(long, setFull);
   const [copyStatus, setCopyStatus] = useState("");
   async function copy() {
     try {
@@ -789,8 +861,9 @@ function Report({
         <DraftMarkdown copySections>{sections.draft}</DraftMarkdown>
       </div>
       {long && (
-        <button type="button" className="co-ghost co-report-toggle" onClick={() => setFull(!full)}>
-          {full ? "Show less" : "Show full report"}
+        <button type="button" className="co-ghost co-report-toggle" aria-expanded={full} onClick={() => setFull(!full)}>
+          {full ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+          {full ? "Show less" : "Show the whole draft"}
         </button>
       )}
       {sections.notes && (

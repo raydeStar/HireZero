@@ -3,22 +3,34 @@ import { EmployeeAvatar } from "./EmployeeAvatar";
 import { AboutYou } from "./AboutYou";
 import { EmployeeSays, Working } from "./EmployeeSays";
 import { useNow } from "./time";
-import { ArrowUp, Info, MessageSquareText, Paperclip, Plus, SlidersHorizontal, X, Zap } from "lucide-react";
+import {
+  ArrowUp,
+  Info,
+  MessageSquareText,
+  MoreHorizontal,
+  Paperclip,
+  Plus,
+  SlidersHorizontal,
+  X,
+  Zap,
+} from "lucide-react";
 import {
   attachmentAccept,
   attachmentBytes,
+  attachmentKind,
   readConversationAttachment,
   type ConversationAttachment,
 } from "./conversationAttachments";
 import { api } from "../lib/api";
 import { roleIdentity, skillInput } from "../roles/company";
 import { EmployeeActions } from "./EmployeeActions";
-import type { Employee, Event, SealedPlan, Snapshot, ThreadDetail, Work } from "./api";
+import type { Employee, Event, SealedPlan, Snapshot, StatsProposal, ThreadDetail, Work } from "./api";
 import { PlanCard } from "./PlanCard";
 import { RoleArt } from "./RoleArt";
 import { ConversationJob } from "./ConversationJob";
 import { MeasuredJob } from "./MeasuredJob";
 import { ConnectCard } from "./ConnectCard";
+import { StatsCard } from "./StatsCard";
 import { DraftMarkdown } from "./DraftMarkdown";
 import { employeeState, humanize, shortId, taskState, workName } from "./labels";
 import { useMemberAccess } from "./MemberAccess";
@@ -57,6 +69,10 @@ export type ConversationDraft = {
   // The owner chose that proposal in the Task context picker (docs/adr/0197): the message revises it whatever its
   // wording. Without a choice, wording detection stays the fallback (docs/adr/0189).
   pinned?: boolean;
+  // A question asked from a Stats chart (docs/adr/0203): the conversation sends it once it opens, as if the owner had
+  // pressed Send. The owner's unsent words wait in `aside` and come back after it is sent.
+  sendOnOpen?: string;
+  aside?: { body: string; attachments?: ConversationAttachment[] };
 };
 const emptyDraft = (): ConversationDraft => ({
   body: "",
@@ -81,9 +97,6 @@ type Props = {
   refresh: () => Promise<void>;
   open: (employeeId: string, threadId: string) => void;
   createThread: () => Promise<void>;
-  // The work shown in the work window beside this chat: the chat shows a placeholder for it rather than a second,
-  // separately loading copy of the same card (UX round 5).
-  openWork?: string;
   // Conversation replies open their review here, rather than a work window with no reply controls.
   focusReply?: string;
   onShowWork?: (task: Work) => void;
@@ -92,9 +105,15 @@ type Props = {
   onRepeatWork?: (taskId: string) => void;
   // Opens Company settings → Integrations, for a Connect card whose integration is set up there.
   onOpenSetup?: () => void;
-  // Home's desk: controls for the conversation's toolbar, and items after the last message (the employee's note,
-  // a shift's latest round, work running elsewhere).
+  // Opens the employee's Stats view, from a suggested Stats change (docs/adr/0201).
+  onOpenStats?: () => void;
+  // Home's desk: controls for the conversation's toolbar, and items at the end of the conversation (the employee's
+  // note, a shift's latest round, work running elsewhere), just above your newest messages until they are answered.
   toolbar?: ReactNode;
+  // More items for the conversation's ⋯ menu, such as Collapse all.
+  menu?: ReactNode;
+  // The employee's top bar holds the conversation picker, the role's action and ⋯; this leaves them out.
+  headerTools?: boolean;
   trailing?: ReactNode;
   // Before the messages, in place of the empty-conversation hello: such as a guide greeting a new owner.
   leading?: ReactNode;
@@ -115,14 +134,16 @@ export function CompanyConversation({
   refresh,
   open,
   createThread,
-  openWork,
   focusReply,
   onShowWork,
   onOpenPlans,
   onRememberResult,
   onRepeatWork,
   onOpenSetup,
+  onOpenStats,
   toolbar,
+  menu,
+  headerTools = false,
   trailing,
   leading,
 }: Props) {
@@ -247,7 +268,7 @@ export function CompanyConversation({
       : aimed && (draft.pinned || revisionWords(draft.body))
         ? { clear: aimed }
         : looksLikeRevision(draft.body)
-          ? revisionTarget(taskDrafts, openWork)
+          ? revisionTarget(taskDrafts)
           : undefined;
   const messages =
     shown?.messages.filter((m) => m.author === "owner" || !artifacts.some((a) => a.body === m.body)) ?? [];
@@ -261,15 +282,64 @@ export function CompanyConversation({
   };
   const anchorOf = (t: Work) =>
     replyAfter(t) ?? messages.reduce((found, m) => (m.sequence <= t.watermark ? m.sequence : found), Number.NaN);
+  // Work from before the first message on screen opens the conversation; it never trails your latest message
+  // (owner, 2026-12-04: a shift thread's rounds sat below a question asked after them).
   const orphaned = tasks.filter((t) => Number.isNaN(anchorOf(t)));
+  // A card follows the last message on screen at or before the point it was raised, even when that message is hidden.
+  const placedAt = (sequence: number) =>
+    messages.reduce((found, m) => (m.sequence <= sequence ? m.sequence : found), Number.NaN);
   // Sealed plans this employee proposed here, after the message that was latest when they were proposed.
   const plans = company ? [] : (d.sealedPlans ?? []).filter((p) => p.threadId === shownThread);
-  const anchored = (plan: SealedPlan) => messages.some((m) => m.sequence === plan.afterSequence);
-  const before = (plan: SealedPlan) => !messages.length || plan.afterSequence < messages[0]!.sequence;
   const planCard = (plan: SealedPlan) => (
     <PlanCard key={plan.id} snapshot={snapshot} plan={plan} busy={busy} run={run} />
   );
+  // Stats changes this employee suggested here, after the reply that suggested them (docs/adr/0201).
+  const suggestions = company ? [] : (d.statsProposals ?? []).filter((p) => p.threadId === shownThread);
+  const statsCard = (proposal: StatsProposal) => (
+    <StatsCard
+      key={proposal.id}
+      proposal={proposal}
+      canWork={canWork}
+      busy={busy}
+      run={run}
+      onOpenStats={onOpenStats}
+    />
+  );
   const latestReply = messages.filter((m) => m.author !== "owner").at(-1)?.id;
+  // Your newest messages end the conversation until they are answered: cards that always come last (Connect cards, a
+  // shift's latest round) sit just above them, so what you just sent is at the bottom (owner, 2026-12-04).
+  // A message is answered by a reply, or by work, a plan or a Stats card under it; a reply's own card is not one.
+  const answered = messages.reduce(
+    (last, m, i) =>
+      m.author !== "owner" ||
+      tasks.some((t) => t.kind !== "conversation" && anchorOf(t) === m.sequence) ||
+      plans.some((p) => placedAt(p.afterSequence) === m.sequence) ||
+      suggestions.some((p) => placedAt(p.afterSequence) === m.sequence)
+        ? i
+        : last,
+    -1,
+  );
+  const ownTail = messages[answered + 1]?.id;
+  const closing = (
+    <>
+      {/* Connect cards this conversation raised (docs/adr/0046-connect-cards.md). */}
+      {!company &&
+        (d.connections ?? [])
+          .filter((c) => c.threadId === thread && c.state !== "dismissed")
+          .map((c) => (
+            <ConnectCard
+              key={c.id}
+              memberRole={memberRole}
+              request={c}
+              snapshot={snapshot}
+              run={run}
+              refresh={refresh}
+              onOpenSetup={() => onOpenSetup?.()}
+            />
+          ))}
+      {trailing}
+    </>
+  );
   // An API model enforces the reply allowance as a cap in US cents; included usage has no per-job limit, so its
   // planning default is sent unasked (docs/adr/0177-plain-spend-limits.md).
   const cents =
@@ -311,6 +381,19 @@ export function CompanyConversation({
       mounted.current = false;
     };
   }, []);
+  // A question asked from a Stats chart is sent once, when this conversation is ready (docs/adr/0203). If it cannot
+  // be sent (a reply still waiting, say), it stays in the message box with the reason.
+  const askedOnOpen = useRef("");
+  useEffect(() => {
+    const ask = draft.sendOnOpen;
+    if (!ask || askedOnOpen.current === ask || !privateReady || busy) return;
+    askedOnOpen.current = ask;
+    void send().finally(() =>
+      updateDraft(scope, (current) =>
+        current?.sendOnOpen === ask ? { ...current, sendOnOpen: undefined } : (current ?? emptyDraft()),
+      ),
+    );
+  }, [draft.sendOnOpen, privateReady, busy]);
   useEffect(() => {
     const request = ++companyRequest.current;
     setCompanyDetail(null);
@@ -326,6 +409,21 @@ export function CompanyConversation({
   useEffect(() => {
     if (scroll.current && stick.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [messages.length, tasks.length, artifacts.length, events.length, !!shown]);
+  // A conversation opens at its latest message, wherever the last one was left scrolled (owner, 2026-12-04), and
+  // stays there while cards below finish laying out, until the owner scrolls up.
+  useEffect(() => {
+    stick.current = true;
+  }, [thread, employee?.id, company]);
+  useEffect(() => {
+    const box = scroll.current,
+      content = box?.firstElementChild;
+    if (!box || !content || typeof ResizeObserver === "undefined") return;
+    const follow = new ResizeObserver(() => {
+      if (stick.current) box.scrollTop = box.scrollHeight;
+    });
+    follow.observe(content);
+    return () => follow.disconnect();
+  }, [!!shown]);
   const focusedReply = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!focusReply) {
@@ -374,30 +472,33 @@ export function CompanyConversation({
       sending.current = false;
     }
   }
-  async function send() {
+  async function send(): Promise<boolean> {
     if (sending.current || reading.current || busy || (!company && (!privateReady || employee?.state !== "active")))
-      return;
-    if (aimed && !draft.asMessage && !revisionWords(draft.body)) return;
-    if (revision && "clear" in revision) return revise(revision.clear);
+      return false;
+    if (aimed && !draft.asMessage && !revisionWords(draft.body)) return false;
+    if (revision && "clear" in revision) {
+      await revise(revision.clear);
+      return false;
+    }
     if (revision) {
       setLocalError("Choose the proposal to revise, or send this as a message.");
-      return;
+      return false;
     }
     const sent = draft,
       sentInput = company ? undefined : skillInput(role, sent.skill),
       body = sentInput ? JSON.stringify(sent.brief) : sent.body;
-    if (!body.trim()) return;
+    if (!body.trim()) return false;
     if (attached.some((file) => !file.text.trim()) || attachmentBytes(attached) > 6000) {
       setLocalError("Keep the relevant text in each attachment, within 6,000 bytes total. Nothing has been sent.");
-      return;
+      return false;
     }
     if (attached.length && (company || sent.skill !== "chat")) {
       setLocalError("Use Conversation for these attachments, or remove them before changing work type.");
-      return;
+      return false;
     }
     if (sentInput && sentInput.fields.some((field) => !sent.brief[field]?.trim())) {
       setLocalError("Complete every " + sentInput.label.toLowerCase() + " field.");
-      return;
+      return false;
     }
     if (reply && (held || pending)) {
       setLocalError(
@@ -405,13 +506,13 @@ export function CompanyConversation({
           ? "Replies are paused for accounting or runtime reconciliation. No automatic retry is available."
           : "Finish or cancel this employee’s prepared reply before preparing another.",
       );
-      return;
+      return false;
     }
     const sentAllowance = cents ? (sent.allowance ?? defaultAllowance(true)) : defaultAllowance(false);
     if (reply && !(Number(sentAllowance) > 0 && Number(sentAllowance) <= 1000)) {
       setLocalError("Enter a spend limit between $0.01 and $10.00.");
       openOptions();
-      return;
+      return false;
     }
     sending.current = true;
     setLocalError("");
@@ -439,19 +540,21 @@ export function CompanyConversation({
           evidence: sent.evidence,
           attachments: sent.attachments,
         });
-      if (!result) return;
+      if (!result) return false;
       let started = false;
       if (sendNow) started = await authorizePrepared(result as { task?: Work });
       updateDraft(scope, (current) =>
         JSON.stringify(current ?? sent) === JSON.stringify(sent)
           ? {
               ...sent,
-              body: "",
+              body: sent.aside?.body ?? "",
               brief: {},
-              attachments: [],
+              attachments: sent.aside?.attachments ?? [],
               asMessage: undefined,
               reviseTaskId: undefined,
               pinned: undefined,
+              sendOnOpen: undefined,
+              aside: undefined,
             }
           : (current ?? sent),
       );
@@ -471,6 +574,7 @@ export function CompanyConversation({
         );
         input.current?.focus();
       }
+      return true;
     } finally {
       sending.current = false;
     }
@@ -496,11 +600,7 @@ export function CompanyConversation({
     }
   }
   const job = (task: Work) =>
-    task.id === openWork ? (
-      <button key={task.id} className="co-work-placeholder" onClick={() => onShowWork?.(task)}>
-        {workName(role, task.skill)} is open in the work window beside this chat.
-      </button>
-    ) : task.kind === "conversation" ? (
+    task.kind === "conversation" ? (
       <ReplyTurn key={task.id} task={task} snapshot={snapshot} busy={busy} run={run} refresh={refresh} />
     ) : (
       <ConversationJob
@@ -534,7 +634,7 @@ export function CompanyConversation({
                 : "Choose an employee conversation from the sidebar."}
             </p>
           )}
-          {employee && (
+          {employee && !headerTools && (
             <>
               <label className="co-thread-picker">
                 <span className="co-hidden-label">Conversation</span>
@@ -547,12 +647,19 @@ export function CompanyConversation({
                     .filter((t) => t.employeeId === employee.id && (t.scope ?? "employee") === "employee")
                     .map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.title}
+                        {threadLabel(t.title)}
                       </option>
                     ))}
                 </select>
               </label>
-              {canWork && (
+            </>
+          )}
+          {!headerTools && toolbar}
+          {/* One row: the conversation, the role's own action, and ⋯ for the rest (owner, 2026-12-04). The two
+              panels below open from the menu and keep their own close control. */}
+          {!headerTools && (
+            <ConversationMenu>
+              {employee && canWork && (
                 <button
                   className="co-ghost"
                   disabled={busy || employee.state === "retired"}
@@ -562,7 +669,18 @@ export function CompanyConversation({
                   <span className="co-toolbar-text">New conversation</span>
                 </button>
               )}
-            </>
+              {employee && privateReady && (
+                <button className="co-ghost" onClick={() => openPanel(section.current, ".co-private-context")}>
+                  <SlidersHorizontal size={14} aria-hidden="true" />
+                  <span className="co-toolbar-text">Context and settings</span>
+                </button>
+              )}
+              <button className="co-ghost" onClick={() => openPanel(section.current, ".co-about")}>
+                <Info size={14} aria-hidden="true" />
+                <span className="co-toolbar-text">How replies work</span>
+              </button>
+              {menu}
+            </ConversationMenu>
           )}
           {employee && privateReady && (
             <PrivateContext
@@ -594,7 +712,6 @@ export function CompanyConversation({
             <p>Replies are informational. Work and decisions still need your approval.</p>
             {company && <p>Private employee notes, department facts and private conversations are excluded.</p>}
           </details>
-          {toolbar}
         </div>
       </div>
       <div
@@ -676,12 +793,15 @@ export function CompanyConversation({
                   </p>
                 </div>
               )}
-              {/* A plan proposed before the first message comes first; its milestones follow it. */}
-              {plans.filter((p) => !anchored(p) && before(p)).map(planCard)}
+              {/* What came before the first message comes first: a plan and its milestones, earlier work, a card. */}
+              {plans.filter((p) => Number.isNaN(placedAt(p.afterSequence))).map(planCard)}
+              {orphaned.map(job)}
+              {suggestions.filter((p) => Number.isNaN(placedAt(p.afterSequence))).map(statsCard)}
               {messages.map((message) => {
                 const fields = message.author === "owner" ? undefined : replyFields(message.body);
                 return (
                   <Fragment key={message.id}>
+                    {message.id === ownTail && closing}
                     <article
                       className={"fe-msg " + (message.author === "owner" ? "user" : "assistant")}
                       data-message-id={message.id}
@@ -695,13 +815,29 @@ export function CompanyConversation({
                           <strong>{message.author === "owner" ? "You" : target?.name}</strong>
                           {message.author !== "owner" && <span className="co-ai-tag">AI reply</span>}
                         </div>
+                        {/* A question asked from a Stats chart names the chart above the words (docs/adr/0203). */}
+                        {message.attachments
+                          ?.filter((file) => file.kind === "stats-chart")
+                          .map((file, index) => (
+                            <details className="co-chart-reference" key={"chart" + index}>
+                              <summary>About the chart “{file.name}”</summary>
+                              <p style={{ whiteSpace: "pre-wrap" }}>{file.text}</p>
+                              {onOpenStats && (
+                                <button type="button" className="co-link" onClick={onOpenStats}>
+                                  Open Stats
+                                </button>
+                              )}
+                            </details>
+                          ))}
                         <div className="fe-msg-content">
                           {/* A long request the app wrote from a goal opens with its first lines; the exact text stays
                             one click away (dogfood, 2026-10-30). */}
                           {message.author === "owner" && message.body.length > 400 ? (
                             <>
-                              <p>{message.body.split(/\r?\n/).slice(0, 2).join(" ").slice(0, 300)}…</p>
-                              <details>
+                              <p className="co-request-preview">
+                                {message.body.split(/\r?\n/).slice(0, 2).join(" ").slice(0, 300)}…
+                              </p>
+                              <details className="co-request-full">
                                 <summary>Show the full request</summary>
                                 <p style={{ whiteSpace: "pre-wrap" }}>{message.body}</p>
                               </details>
@@ -724,41 +860,25 @@ export function CompanyConversation({
                             </Fold>
                           )}
                         </div>
-                        {message.attachments?.map((file, index) => (
-                          <details className="co-message-attachment" key={index}>
-                            <summary>
-                              <Paperclip size={13} aria-hidden="true" /> {file.name} ·{" "}
-                              {file.kind === "image-ocr" ? "recognized text" : "document text"}
-                            </summary>
-                            <p style={{ whiteSpace: "pre-wrap" }}>{file.text}</p>
-                          </details>
-                        ))}
+                        {message.attachments
+                          ?.filter((file) => file.kind !== "stats-chart")
+                          .map((file, index) => (
+                            <details className="co-message-attachment" key={index}>
+                              <summary>
+                                <Paperclip size={13} aria-hidden="true" /> {file.name} · {attachmentKind(file.kind)}
+                              </summary>
+                              <p style={{ whiteSpace: "pre-wrap" }}>{file.text}</p>
+                            </details>
+                          ))}
                       </div>
                     </article>
                     {tasks.filter((t) => anchorOf(t) === message.sequence).map(job)}
-                    {plans.filter((p) => p.afterSequence === message.sequence).map(planCard)}
+                    {plans.filter((p) => placedAt(p.afterSequence) === message.sequence).map(planCard)}
+                    {suggestions.filter((p) => placedAt(p.afterSequence) === message.sequence).map(statsCard)}
                   </Fragment>
                 );
               })}
-              {orphaned.map(job)}
-              {/* Plans whose anchor message is not shown (docs/adr/0194). */}
-              {plans.filter((p) => !anchored(p) && !before(p)).map(planCard)}
-              {/* Connect cards this conversation raised (docs/adr/0046-connect-cards.md). */}
-              {!company &&
-                (d.connections ?? [])
-                  .filter((c) => c.threadId === thread && c.state !== "dismissed")
-                  .map((c) => (
-                    <ConnectCard
-                      key={c.id}
-                      memberRole={memberRole}
-                      request={c}
-                      snapshot={snapshot}
-                      run={run}
-                      refresh={refresh}
-                      onOpenSetup={() => onOpenSetup?.()}
-                    />
-                  ))}
-              {trailing}
+              {!ownTail && closing}
             </>
           )}
         </div>
@@ -781,41 +901,6 @@ export function CompanyConversation({
             <p role="status" className="co-send-status">
               {notice}
             </p>
-          )}
-          {taskDrafts.length > 0 && !structured && (
-            <label
-              className="co-composer-target co-task-context"
-              title={attached.length ? "A message with attachments is sent as a message, not a revision." : undefined}
-            >
-              Task context
-              {/* It shows a task only when the message will revise it: a pinned choice, never a guess. Attachments
-                  always send as a message, so the choice is off while there are any. */}
-              <select
-                disabled={attached.length > 0}
-                value={
-                  attached.length ? "message" : draft.pinned && aimed ? aimed.task.id : draft.asMessage ? "message" : ""
-                }
-                onChange={(event) => {
-                  const value = event.target.value;
-                  update(
-                    value === ""
-                      ? { asMessage: undefined, reviseTaskId: undefined, pinned: undefined }
-                      : value === "message"
-                        ? { asMessage: true, reviseTaskId: undefined, pinned: undefined }
-                        : { asMessage: undefined, reviseTaskId: value, pinned: true },
-                  );
-                }}
-              >
-                <option value="">Automatic: decide from what I write</option>
-                <option value="message">No task: a new message</option>
-                {taskDrafts.map(({ task, artifact }) => (
-                  <option key={task.id} value={task.id}>
-                    {(shortId(task) ? shortId(task) + " · " : "") + workTitle(snapshot, task)} · draft{" "}
-                    {artifact.version}
-                  </option>
-                ))}
-              </select>
-            </label>
           )}
           {revision && "clear" in revision && (
             <div className="co-revision-target" role="status" aria-label="Revision target">
@@ -891,10 +976,19 @@ export function CompanyConversation({
                   {attached.map((file, index) => (
                     <details key={index} open className="co-attachment">
                       <summary>
-                        {file.name} · {file.kind === "image-ocr" ? "screenshot text" : "document text"}
+                        {file.name} ·{" "}
+                        {file.kind === "image-ocr"
+                          ? "screenshot text"
+                          : file.kind === "stats-chart"
+                            ? "chart numbers"
+                            : "document text"}
                       </summary>
                       <label>
-                        {file.kind === "image-ocr" ? "Recognized text (editable)" : "Extracted text (editable)"}
+                        {file.kind === "image-ocr"
+                          ? "Recognized text (editable)"
+                          : file.kind === "stats-chart"
+                            ? "Chart numbers (editable)"
+                            : "Extracted text (editable)"}
                         <textarea
                           rows={4}
                           value={file.text}
@@ -962,7 +1056,13 @@ export function CompanyConversation({
                       }
                     }}
                     placeholder={
-                      company ? "Message your company…" : "Message " + (employee?.name || "this employee") + "…"
+                      company
+                        ? "Message your company…"
+                        : "Message " +
+                          (employee?.name || "this employee") +
+                          (!reply && !snapshot.capabilities.measuredOneJob && draft.skill === "chat"
+                            ? " · replies are off, so this is saved for later"
+                            : "…")
                     }
                   />
                 )}
@@ -1100,6 +1200,51 @@ export function CompanyConversation({
                       </p>
                     </div>
                   </details>
+                  {taskDrafts.length > 0 && !structured && (
+                    <label
+                      className="co-composer-target co-task-context"
+                      title={
+                        attached.length
+                          ? "A message with attachments is sent as a message, not a revision."
+                          : "Which task this message is about"
+                      }
+                    >
+                      <span className="co-hidden-label">Task context</span>
+                      {/* It shows a task only when the message will revise it: a pinned choice, never a guess.
+                          Attachments always send as a message, so the choice is off while there are any. */}
+                      <select
+                        disabled={attached.length > 0}
+                        value={
+                          attached.length
+                            ? "message"
+                            : draft.pinned && aimed
+                              ? aimed.task.id
+                              : draft.asMessage
+                                ? "message"
+                                : ""
+                        }
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          update(
+                            value === ""
+                              ? { asMessage: undefined, reviseTaskId: undefined, pinned: undefined }
+                              : value === "message"
+                                ? { asMessage: true, reviseTaskId: undefined, pinned: undefined }
+                                : { asMessage: undefined, reviseTaskId: value, pinned: true },
+                          );
+                        }}
+                      >
+                        <option value="">Context: automatic</option>
+                        <option value="message">Context: a new message</option>
+                        {taskDrafts.map(({ task, artifact }) => (
+                          <option key={task.id} value={task.id}>
+                            {"Revise: " + (shortId(task) ? shortId(task) + " · " : "") + workTitle(snapshot, task)} ·
+                            draft {artifact.version}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   {/* What the message will do is never hidden: a setting changed from the plain default shows here. */}
                   {readingFile && <span className="co-composer-chip">Reading the file…</span>}
                   {(draft.skill !== "chat" || draft.delivery === "save" || draft.delivery === "reply") && (
@@ -1248,13 +1393,12 @@ function ReplyTurn({
         ) : (
           <details>
             <summary>
-              {writing
-                ? "Reply details"
-                : task.state === "completed"
-                  ? customerView()
-                    ? "What this reply used"
-                    : "What this reply cost"
-                  : "Reply status · " + taskState(task.state)}
+              {/* One quiet line under the reply; what it used or cost is inside (owner, 2026-12-04). */}
+              {writing || task.state === "completed"
+                ? customerView()
+                  ? "What this reply used"
+                  : "Reply details · cost"
+                : taskState(task.state) + " · details"}
             </summary>
             {contents}
           </details>
@@ -1406,4 +1550,46 @@ function PrivateContext({
       </div>
     </details>
   );
+}
+
+// A conversation's name as the owner reads it. Recurring work keeps its own conversation; "Recurring: Morning
+// round" read as a heading nobody understood (owner, 2026-12-04), so the kind follows the name.
+export function threadLabel(title: string) {
+  const recurring = /^recurring:\s*/i;
+  return recurring.test(title) ? title.replace(recurring, "") + " (recurring)" : title;
+}
+
+// The conversation's ⋯ menu. It closes when an item is chosen or on a click elsewhere.
+export function ConversationMenu({ children }: { children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: MouseEvent) => {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+  return (
+    <details className="co-conversation-menu" ref={menu}>
+      <summary aria-label="Conversation options" title="Conversation options">
+        <MoreHorizontal size={16} aria-hidden="true" />
+      </summary>
+      <div
+        className="co-conversation-menu-list"
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("button") && menu.current) menu.current.open = false;
+        }}
+      >
+        {children}
+      </div>
+    </details>
+  );
+}
+
+// Opens one of the conversation's panels (context and settings, how replies work) and brings it into view.
+export function openPanel(root: HTMLElement | null, selector: string) {
+  const panel = root?.querySelector<HTMLDetailsElement>(selector);
+  if (!panel) return;
+  panel.open = true;
+  requestAnimationFrame(() => panel.scrollIntoView({ block: "nearest" }));
 }

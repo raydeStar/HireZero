@@ -1,12 +1,11 @@
 import { useState, type CSSProperties } from "react";
-import { ArrowRight, Check, LayoutDashboard, Plus } from "lucide-react";
+import { ArrowRight, Check, Clock, LayoutDashboard, Plus } from "lucide-react";
 import type { Employee, Event, Snapshot, Work } from "./api";
 import { workGroups, workState, workTitle, type Need } from "./Cockpit";
 import type { ConversationDraft } from "./CompanyConversation";
-import { deskThread } from "./Desk";
+import { deskThread, doneSince, scorecard } from "./deskFacts";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { roleName } from "./labels";
-import { doneSince, scorecard } from "./MorningBrief";
 import { PlanCard } from "./PlanCard";
 import { leadEmployee } from "./TeamNote";
 import { useNow } from "./time";
@@ -78,6 +77,9 @@ export function StreamDesk({
   const quiet = active.filter((e) => !speakers.has(e.id));
   const plans = d.sealedPlans ?? [];
   const running = d.tasks.filter((t) => (workGroups.progress as readonly string[]).includes(workState(snapshot, t)));
+  const queued = d.tasks.filter(
+    (t) => t.kind !== "conversation" && (workGroups.next as readonly string[]).includes(workState(snapshot, t)),
+  );
   const done = doneSince(snapshot, now);
   const number = scorecard(snapshot)[0];
 
@@ -216,6 +218,19 @@ export function StreamDesk({
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           ))}
+        </section>
+      )}
+
+      {!!queued.length && (
+        <section className="hz-section" aria-label="Up next">
+          <h3 className="hz-label">Up next</h3>
+          {queued.slice(0, 4).map((task) => (
+            <button className="hz-line" key={task.id} onClick={() => onOpenWork(task)}>
+              <Clock size={16} aria-hidden="true" />
+              {workTitle(snapshot, task)}
+            </button>
+          ))}
+          {queued.length > 4 && <p className="hz-line hz-muted">and {queued.length - 4} more in the work queue</p>}
         </section>
       )}
 

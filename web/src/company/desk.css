@@ -199,10 +199,6 @@
 .co-workspace .co-work-window {
   background: var(--fe-surface);
 }
-.co-workspace .co-chat-and-work > .co-work-window {
-  flex-basis: min(520px, 44%);
-  box-shadow: -12px 0 28px -24px rgba(36, 36, 48, 0.35);
-}
 .co-workspace .co-work-window-head {
   align-items: flex-start;
   gap: 10px;
@@ -278,33 +274,6 @@
   color: #f2a0aa;
 }
 
-.co-workspace .co-work-window .co-task-panels {
-  gap: 2px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--fe-line);
-}
-.co-workspace .co-work-window .co-task-panels button {
-  margin-bottom: -1px;
-  padding: 8px 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--fe-fg-3);
-  font-weight: 560;
-}
-.co-workspace .co-work-window .co-task-panels button:hover {
-  color: var(--fe-fg);
-  background: transparent;
-}
-.co-workspace .co-work-window .co-task-panels button[aria-current="page"] {
-  border-bottom-color: var(--fe-accent);
-  color: var(--fe-fg);
-}
-.co-workspace .co-work-window-body {
-  padding: 14px 16px;
-}
-
 .co-task-facts {
   display: grid;
   gap: 6px;
@@ -327,268 +296,6 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-}
-
-/* Step 3 (docs/adr/0197): the morning desk. A greeting, a deep hero card for the decision that matters most, the
-   scorecard and what was done since yesterday, above the conversation. It folds to one line and never takes more
-   than about half the desk, so the conversation keeps its room. */
-.co-workspace .co-morning {
-  flex: none;
-  max-height: 52%;
-  overflow-y: auto;
-  padding: 16px clamp(16px, 3vw, 28px) 14px;
-  border-bottom: 1px solid var(--fe-line);
-  background: var(--fe-bg);
-}
-.co-workspace .co-morning-folded {
-  padding-block: 10px;
-}
-.co-morning-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.co-morning-head > div {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.co-morning-head h2 {
-  margin: 0;
-  font-family: var(--hz-serif);
-  font-weight: 400;
-  font-size: 30px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  color: var(--hz-title);
-}
-.co-morning-folded .co-morning-head h2 {
-  font-size: 22px;
-}
-.co-morning-head p {
-  margin: 4px 0 0;
-  color: var(--fe-fg-3);
-}
-.co-morning-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 14px;
-  margin-top: 14px;
-}
-.co-workspace .co-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 18px 20px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, var(--hz-hero-1), var(--hz-hero-2));
-  color: #f4f1fd;
-  box-shadow: var(--fe-shadow-lg);
-}
-.co-hero-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
-  color: rgba(244, 241, 253, 0.82);
-}
-.co-workspace .co-hero .co-avatar.co-avatar-role,
-.co-workspace .co-hero .co-avatar {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-}
-.co-hero .co-short-id {
-  margin-inline-start: 8px;
-  background: rgba(255, 255, 255, 0.14);
-  color: rgba(244, 241, 253, 0.9);
-}
-.co-hero h3 {
-  margin: 0;
-  font-family: var(--hz-serif);
-  font-weight: 400;
-  font-size: 25px;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
-  color: #ffffff;
-}
-.co-hero p {
-  margin: 0;
-  color: rgba(244, 241, 253, 0.82);
-  overflow-wrap: anywhere;
-}
-.co-hero .co-actions {
-  margin-top: 6px;
-}
-.co-workspace .co-hero button {
-  border-color: rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-}
-.co-workspace .co-hero button:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-.co-workspace .co-hero button.co-primary {
-  border-color: #ffffff;
-  background: #ffffff;
-  color: var(--hz-hero-1);
-}
-.co-workspace .co-hero button.co-primary:hover {
-  background: #ece8f8;
-}
-.co-workspace .co-hero-quiet {
-  background: var(--fe-surface);
-  color: var(--fe-fg);
-  border: 1px solid var(--fe-line);
-  box-shadow: var(--fe-shadow);
-}
-.co-hero-quiet h3 {
-  color: var(--hz-title);
-}
-.co-hero-quiet p,
-.co-hero-quiet .co-hero-who {
-  color: var(--fe-fg-3);
-}
-.co-workspace .co-hero-quiet button {
-  border-color: var(--fe-line-2);
-  background: var(--fe-surface);
-  color: var(--fe-fg);
-}
-.co-workspace .co-hero-quiet button:hover {
-  background: var(--fe-hover);
-}
-.co-workspace .co-hero-quiet .co-avatar.co-avatar-role {
-  background: hsl(var(--hz-hue) 70% 93%);
-  color: hsl(var(--hz-hue) 45% 38%);
-}
-
-.co-morning-side {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-}
-.co-morning-panel {
-  padding: 12px 14px;
-  border: 1px solid var(--fe-line);
-  border-radius: 12px;
-  background: var(--fe-surface);
-}
-.co-morning-panel h3 {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0 0 8px;
-  font-size: 0.8rem;
-  font-weight: 640;
-  color: var(--fe-fg-3);
-}
-.co-morning-panel .co-muted {
-  margin: 0;
-  font-size: 0.85rem;
-}
-.co-scorecard {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.co-scorecard li {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-.co-scorecard small {
-  color: var(--fe-fg-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.co-scorecard b {
-  font-size: 1.3rem;
-  font-weight: 640;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-.co-scorecard .co-up,
-.co-scorecard .co-down {
-  font-size: 0.72rem;
-}
-.co-scorecard .co-up {
-  color: #23704a;
-}
-.co-scorecard .co-down {
-  color: #9b2f3c;
-}
-:root[data-theme="dark"] .co-scorecard .co-up {
-  color: #8fdcb3;
-}
-:root[data-theme="dark"] .co-scorecard .co-down {
-  color: #f2a0aa;
-}
-.co-done-list {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.co-workspace .co-done-list button {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  padding: 5px 6px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  text-align: start;
-}
-.co-workspace .co-done-list button:hover {
-  background: var(--fe-hover);
-}
-.co-done-list span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.co-done-list small {
-  flex: none;
-  color: var(--fe-fg-3);
-}
-
-/* Phone: the hero card first, the side panels below it, and the brief may take more of the screen. */
-@media (max-width: 760px) {
-  .co-morning-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* The phone keeps room for the conversation: the hero card only, with the scorecard on Dashboard and what was done
-     in the queue's Just done. */
-  /* The desk scrolls as one page: the hero first, then the conversation at full height with its message box. */
-  .co-workspace .co-desk:has(> .co-morning) {
-    overflow-y: auto;
-  }
-  .co-workspace .co-desk:has(> .co-morning) > .co-conversation {
-    flex: 0 0 auto;
-    height: 100%;
-  }
-  .co-workspace .co-morning {
-    max-height: none;
-    overflow: visible;
-    padding-top: 10px;
-  }
-  .co-workspace .co-morning-side {
-    display: none;
-  }
-  .co-workspace .co-morning-body {
-    margin-top: 8px;
-  }
-  .co-morning-head h2 {
-    font-size: 24px;
-  }
-  .co-hero h3 {
-    font-size: 21px;
-  }
 }
 
 /* Step 4 (docs/adr/0197): Workspace tools. A search box in the top bar and a Ctrl+K panel that reaches every
@@ -815,8 +522,7 @@
   color: var(--fe-fg-2);
   overflow-wrap: anywhere;
 }
-.co-state-note .co-state-next,
-.co-hero .co-state-next {
+.co-state-note .co-state-next {
   color: var(--fe-fg-3);
 }
 .co-state-note-progress {
@@ -830,27 +536,6 @@
 }
 .co-state-note-uncertain {
   border-left-color: #d8a034;
-}
-.co-workspace .co-hero.co-hero-stopped,
-.co-workspace .co-hero.co-hero-uncertain {
-  border-left: 4px solid #c2455a;
-}
-.co-workspace .co-hero.co-hero-uncertain {
-  border-left-color: #d8a034;
-}
-.co-workspace .co-hero.co-hero-progress {
-  border-left: 4px solid var(--fe-accent);
-}
-.co-hero .co-hero-who .co-state-chip {
-  margin-inline-start: 8px;
-}
-.co-workspace .co-hero-quiet button.co-primary {
-  border-color: var(--hz-ink);
-  background: var(--hz-ink);
-  color: var(--hz-on-ink);
-}
-.co-workspace .co-hero-quiet button.co-primary:hover {
-  background: var(--hz-ink-hover);
 }
 
 /* Step 7 (docs/adr/0197, docs/adr/0194): the plan card. One decision, worded as its action; after the yes, each
@@ -1037,14 +722,6 @@
 .co-plan-card > .co-state-note {
   margin: 0;
 }
-/* A plan in the hero takes the brief's full width; the scorecard and what was done follow it. */
-.co-workspace .co-morning-body > .co-plan-hero {
-  grid-column: 1 / -1;
-}
-.co-workspace .co-morning-body:has(> .co-plan-hero) .co-morning-side {
-  grid-column: 1 / -1;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-}
 .co-workspace .co-plan-card > header.co-plan-head {
   justify-content: flex-start;
   margin: 0;
@@ -1159,43 +836,9 @@
     stroke: hsl(var(--hz-hue) 60% 72%);
   }
 }
-/* On the deep lead card the art is a quiet light-on-dark mark at the right. */
-.co-workspace .co-hero {
-  position: relative;
-  overflow: hidden;
-}
-.co-workspace .co-hero > :not(.co-hero-art) {
-  position: relative;
-}
-.co-workspace .co-hero .co-hero-art {
-  position: absolute;
-  right: -8px;
-  bottom: -6px;
-  width: min(42%, 220px);
-  opacity: 0.32;
-  pointer-events: none;
-}
-.co-workspace .co-hero .co-hero-art .art-soft,
-.co-workspace .co-hero .co-hero-art .art-mid {
-  fill: rgba(255, 255, 255, 0.35);
-}
-.co-workspace .co-hero .co-hero-art .art-strong {
-  fill: #ffffff;
-}
-.co-workspace .co-hero .co-hero-art .art-line {
-  stroke: #ffffff;
-}
-.co-workspace .co-hero .co-hero-art .art-check {
-  stroke: var(--hz-hero-1);
-}
 .co-workspace .fe-hello .co-hello-art {
   width: 180px;
   margin: 0 auto 6px;
-}
-@media (max-width: 760px) {
-  .co-workspace .co-hero .co-hero-art {
-    display: none;
-  }
 }
 
 /* My role (docs/adr/0197): the role as the employee works to it, what informs it, and the owner's confirmation. */

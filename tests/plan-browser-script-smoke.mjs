@@ -5,6 +5,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import {
+  checker,
   clicker,
   delay,
   fetchTracker,
@@ -161,10 +162,7 @@ try {
     );
     await delay(60);
   };
-  const check = async (label) =>
-    evaluate(
-      `(()=>{const l=[...document.querySelectorAll('label')].find(l=>l.textContent.includes(${JSON.stringify(label)}));if(!l)throw Error('Missing checkbox');l.querySelector('input[type=checkbox]').click();})()`,
-    );
+  const check = checker(evaluate, until);
   const detail = (id) =>
     fetch(url + "/api/company/tasks/" + id).then((r) => r.json());
   const compute = () =>
@@ -290,6 +288,13 @@ try {
         "!!document.querySelector('.co-work-window .co-browser .co-sandbox-allowance')",
       ),
     "plan browser tools",
+  );
+  await until(
+    () =>
+      evaluate(
+        "!![...document.querySelectorAll('.co-browser > details')].find(d=>d.querySelector('summary')?.textContent==='Prepare a website review')",
+      ),
+    "the website review form",
   );
   await evaluate(
     "document.querySelector('.co-browser').open=true; [...document.querySelectorAll('.co-browser > details')].find(d=>d.querySelector('summary')?.textContent==='Prepare a website review').open=true",
@@ -436,6 +441,14 @@ try {
         "!!document.querySelector('.co-work-window .co-sandbox .co-sandbox-allowance')",
       ),
     "plan script tools",
+  );
+  // The form is drawn after the allowance, once the task's saved scripts have loaded.
+  await until(
+    () =>
+      evaluate(
+        "!![...document.querySelectorAll('.co-sandbox > details')].find(d=>d.querySelector('summary')?.textContent==='Prepare a script')",
+      ),
+    "the script form",
   );
   await evaluate(
     "document.querySelector('.co-work-window .co-sandbox').open=true; [...document.querySelectorAll('.co-sandbox > details')].find(d=>d.querySelector('summary')?.textContent==='Prepare a script').open=true",

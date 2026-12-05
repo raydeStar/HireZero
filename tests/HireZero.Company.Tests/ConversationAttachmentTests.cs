@@ -67,6 +67,44 @@ public sealed class ConversationAttachmentTests : IAsyncDisposable
     }
 
     [Fact]
+    public void AQuestionAboutAStatsChartCarriesTheChartsNumbers()
+    {
+        var store = Store();
+        var task = MeasuredQueueChecks.Seed(store);
+        var chart =
+            "Chart “Site visitors” on the Stats page, weekly trend.\nWeek of Nov 23, 2026: 120\nWeek of Nov 30, 2026: 96";
+        var prepared = CompanyJson.Decode<Prepared>(
+            store.Apply(
+                C("conversation.prepare") with
+                {
+                    EmployeeId = task.EmployeeId,
+                    ThreadId = task.ThreadId,
+                    Scope = "employee",
+                    Body = "Why did this drop?",
+                    CreditAllowance = 1,
+                    Attachments = [new("Site visitors", chart, "stats-chart")],
+                }
+            )
+        );
+        Assert.Equal("stats-chart", Assert.Single(prepared.Message.Attachments!).Kind);
+        var call = Store().TextCall(prepared.Attempt.Id);
+        Assert.Equal(prepared.Message.Attachments, call.Context.Attachments);
+        Assert.Contains("weekly numbers of one chart on your Stats page", call.Instructions);
+        var refused = Assert.Throws<WorkspaceException>(() =>
+            store.Apply(
+                C("message.send") with
+                {
+                    EmployeeId = task.EmployeeId,
+                    ThreadId = task.ThreadId,
+                    Body = "And this one?",
+                    Attachments = [new("Site visitors", chart, "chart")],
+                }
+            )
+        );
+        Assert.Equal(422, refused.Status);
+    }
+
+    [Fact]
     public void SavedAttachmentsStayWithTheirThreadAndCanBeUsedInALaterReply()
     {
         var store = Store();

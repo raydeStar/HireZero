@@ -11,6 +11,8 @@ import {
   freeLocalUrl,
   pageDiagnosis,
   waiter,
+  queueClose,
+  queueOpen,
 } from "./browser-smoke-wait.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..");
@@ -1234,25 +1236,25 @@ try {
   await until(
     () =>
       evaluate(
-        `document.querySelectorAll(${JSON.stringify(taskEditors)}).length===1 && !!document.querySelector('.co-work-placeholder')`,
+        `document.querySelectorAll(${JSON.stringify(taskEditors)}).length===1 && !!document.querySelector('.co-work-window') && !document.querySelector('.fe-composer')`,
       ),
-    "Wide Chat defers to the task's one work editor",
+    "The open item holds the task's one work editor",
   );
   await evaluate(
     `(()=>{const el=document.querySelector(${JSON.stringify(taskEditors)});Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,${JSON.stringify(editedBody)});el.dispatchEvent(new Event('input',{bubbles:true}));})()`,
   );
   await evaluate(
-    "document.querySelector('.co-work-window [aria-label=\"Close work\"]').click()",
+    "document.querySelector('.co-work-window header button').click()",
   );
   await until(
     () =>
       evaluate(
         `!document.querySelector('.co-work-window') && document.querySelector(${JSON.stringify(taskEditors)})?.value===${JSON.stringify(editedBody)}`,
       ),
-    "Closing wide work restores the draft in its conversation card",
+    "Going back restores the draft in its conversation card",
   );
   await evaluate(
-    `[...document.querySelectorAll('.co-job-card[data-task-id="${editorial.id}"] button')].find(button=>button.textContent.trim()==='Read result').click()`,
+    `[...document.querySelectorAll('.co-job-card[data-task-id="${editorial.id}"] button')].find(button=>button.textContent.trim()==='Open').click()`,
   );
   await until(
     () =>
@@ -1697,7 +1699,8 @@ try {
     await until(
       () =>
         evaluate(
-          `Array.from(document.querySelectorAll('.co-cockpit .co-work-context')).some(e=>e.textContent===${JSON.stringify(item.label)})`,
+          queueOpen +
+            `,Array.from(document.querySelectorAll('.co-cockpit .co-work-context')).some(e=>e.textContent===${JSON.stringify(item.label)})`,
         ),
       "Distinct review label appears",
     );

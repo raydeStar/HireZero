@@ -746,9 +746,6 @@
     max-height: calc(100dvh - 16px);
     align-self: start;
   }
-  .co-workspace.with-cockpit .co-main.fe-main {
-    margin-right: 0;
-  }
   .co-workspace .co-main .fe-topbar,
   .co-workspace .co-main .co-conversation-context {
     background: var(--fe-surface);

@@ -62,5 +62,18 @@ export const clicker = (evaluate, until) => async (text, {idle = true} = {}) => 
   await delay(150);
 };
 
+// Ticks the checkbox whose label contains the text, once it is on the page and enabled. A consent box is disabled
+// while the workspace finishes a command, and a click on a disabled box is silently ignored.
+export const checker = (evaluate, until) => async text => {
+  const find = `[...document.querySelectorAll('label')].find(l=>l.textContent.includes(${JSON.stringify(text)}))?.querySelector('input[type=checkbox]')`;
+  await until(() => evaluate(`(()=>{const box=${find};return !!box&&!box.disabled;})()`), 'checkbox ready: ' + text);
+  await evaluate(`${find}.click()`);
+};
+
 // Waits for the page's own requests (command, refresh, thread reload) to finish.
 export const pageIdle = (evaluate, until) => () => until(() => evaluate('window.__smokeIdle()'), 'page requests settled');
+
+// The work queue is a sheet opened from the top bar (docs/adr/0199), not a docked panel. These page expressions open
+// it when it is closed, and close it again so the page behind can be used; put queueOpen first in a polled check.
+export const queueOpen = `(document.querySelector('.co-cockpit')||document.querySelector('button.co-cockpit-toggle')?.click())`;
+export const queueClose = `document.querySelector('dialog .co-cockpit [aria-label="Collapse work queue"]')?.click()`;

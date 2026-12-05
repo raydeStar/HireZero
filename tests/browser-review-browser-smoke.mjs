@@ -5,6 +5,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import {
+  checker,
   clicker,
   delay,
   fetchTracker,
@@ -160,10 +161,7 @@ try {
     );
     await delay(60);
   };
-  const check = async (label) =>
-    evaluate(
-      `(()=>{const l=[...document.querySelectorAll('label')].find(l=>l.textContent.includes(${JSON.stringify(label)}));if(!l)throw Error('Missing checkbox');l.querySelector('input[type=checkbox]').click();})()`,
-    );
+  const check = checker(evaluate, until);
   const detail = (id) =>
     fetch(url + "/api/company/tasks/" + id).then((r) => r.json());
   const compute = () =>

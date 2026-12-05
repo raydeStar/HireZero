@@ -257,6 +257,49 @@ export type Reading = {
   recordedAt: string;
   version: number;
 };
+// A chart on a Stats page and a page's saved layout (docs/adr/0200-stats-charts-in-the-company.md). Measures name
+// weekly numbers in the order the chart draws them.
+export type ChartKind = "number" | "trend" | "bars" | "steps";
+export type Chart = {
+  id: string;
+  kind: ChartKind;
+  title: string;
+  measures: string[];
+  employeeId: string;
+  hidden?: boolean;
+};
+// A Stats change an employee suggested in a reply, shown as a card after it (docs/adr/0201).
+export type StatsProposal = {
+  id: string;
+  employeeId: string;
+  threadId: string;
+  afterSequence: number;
+  changes: { op: string; text: string }[];
+  state: "open" | "applied" | "dismissed" | "replaced";
+  version: number;
+};
+// A number a Stats page tracks beyond the role's own (docs/adr/0202): counted by the owner, or a site-analytics count
+// the weekly form fills in. Values still arrive as saved weekly readings.
+export type TrackedSource = "owner" | "site:visitors" | "site:page-views" | "site:sign-ups" | "site:new-accounts";
+export type TrackedNumber = {
+  id: string;
+  employeeId: string;
+  name: string;
+  source: TrackedSource;
+  note?: string | null;
+  addedAt: string;
+  state: "tracked" | "stopped";
+  version: number;
+};
+export type Dashboard = {
+  id: string;
+  employeeId?: string | null;
+  charts: Chart[];
+  weeks: number;
+  updatedBy: string;
+  updatedAt: string;
+  version: number;
+};
 export type Role = {
   unavailableReason?: string | null;
   id: string;
@@ -427,6 +470,11 @@ export type Snapshot = {
     // Connect cards, open and closed (docs/adr/0046-connect-cards.md).
     connections?: ConnectionRequest[];
     readings?: Reading[];
+    dashboards?: Dashboard[];
+    // Each active employee's default Stats charts, computed by Core with the role's own charts first.
+    chartDefaults?: Record<string, Chart[]>;
+    statsProposals?: StatsProposal[];
+    trackedNumbers?: TrackedNumber[];
     // When each task's first and latest events happened, by task id.
     taskTimes?: Record<string, { started: string; updated: string }>;
     // The company-wide fact fields every employee inherits, in order.

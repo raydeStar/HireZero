@@ -1384,12 +1384,6 @@
     animation: none;
   }
 }
-/* Between laptop and wide screens the cockpit keeps a narrower column so the page stays readable. */
-@media (min-width: 761px) and (max-width: 1279px) {
-  .co-workspace.with-cockpit {
-    grid-template-columns: var(--fe-rail-w) 238px minmax(0, 1fr) min(var(--fe-cockpit-w), 272px);
-  }
-}
 @media (max-width: 640px) {
   .co-workspace .co-team-note-line {
     flex-wrap: wrap;
@@ -1410,59 +1404,6 @@
 .co-workspace .co-desk > .co-conversation {
   flex: 1 1 auto;
   min-height: 0;
-}
-.co-workspace .co-desk-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px clamp(16px, 3vw, 28px);
-  border-bottom: 1px solid var(--fe-line);
-  background: var(--fe-surface);
-}
-.co-workspace .co-desk-head > .co-avatar {
-  flex: none;
-  width: 34px;
-  height: 34px;
-}
-.co-workspace .co-desk-who {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  max-width: 100%;
-}
-.co-workspace .co-desk-who select {
-  font-weight: 600;
-  width: auto;
-  padding: 2px 6px;
-}
-.co-workspace .co-desk-who small {
-  color: var(--fe-fg-2);
-  font-size: var(--fe-t-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.co-workspace .co-desk-spacer {
-  flex: 1 1 0;
-}
-.co-workspace .co-desk-head > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.co-workspace .co-desk-lead:empty {
-  display: none;
-}
-.co-workspace .co-desk-lead {
-  display: grid;
-  gap: 14px;
-}
-.co-workspace .co-desk-lead > section {
-  margin: 0;
-}
-.co-workspace .co-desk-note .co-team-note {
-  margin: 0;
 }
 .co-workspace .co-desk-fold-all {
   display: inline-flex;
@@ -1498,22 +1439,6 @@
   padding: 2px 10px;
   border-radius: 999px;
   font-size: var(--fe-t-xs);
-}
-@media (max-width: 640px) {
-  .co-workspace .co-desk-head {
-    gap: 8px;
-    padding: 8px 16px;
-  }
-  .co-workspace .co-desk-head > .co-avatar,
-  .co-workspace .co-desk-spacer {
-    display: none;
-  }
-  .co-workspace .co-desk-who {
-    flex: 1 1 100%;
-  }
-  .co-workspace .co-desk-label {
-    display: none;
-  }
 }
 
 /* On shift, the role's own line replaces "I'm free" in the note (2026-11-06). */

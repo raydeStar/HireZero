@@ -5,6 +5,7 @@ import os from "node:os";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import {
+  checker,
   clicker,
   delay,
   fetchTracker,
@@ -186,10 +187,7 @@ try {
     );
     await delay(60);
   };
-  const check = (text) =>
-    evaluate(
-      `(()=>{const label=[...document.querySelectorAll('label')].find(l=>l.textContent.includes(${JSON.stringify(text)}));if(!label)throw Error('Missing checkbox');label.querySelector('input[type=checkbox]').click();})()`,
-    );
+  const check = checker(evaluate, until);
   const waitText = (text) =>
     until(
       () =>
@@ -371,7 +369,7 @@ try {
   await until(
     () =>
       evaluate(
-        "(()=>{const a=document.querySelector('.co-work-window .co-sandbox-job').getBoundingClientRect(), b=document.querySelector('.co-work-window-body').getBoundingClientRect();return a.top >= b.top - 1 && a.top < b.bottom - 80;})()",
+        "(()=>{const a=document.querySelector('.co-work-window .co-sandbox-job').getBoundingClientRect(), b=document.querySelector('.co-conversation-body').getBoundingClientRect();return a.top >= b.top - 1 && a.top < b.bottom - 80;})()",
       ),
     "review heading visible on mobile",
   );

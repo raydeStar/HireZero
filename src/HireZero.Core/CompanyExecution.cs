@@ -310,6 +310,16 @@ public sealed partial class CompanyStore
         // A reply knows what is connected, so it can ask for a connection it needs (docs/adr/0046-connect-cards.md).
         if (t.MeetingId is null && t.Kind is not (ContextDraftKind or ActionKind))
             context = context with { Connections = ConnectionsLine() };
+        // A private reply knows its Stats page, so it can suggest a change the owner applies (docs/adr/0201); so does a
+        // shift round, which may suggest one on its own (docs/adr/0202).
+        if (
+            t.MeetingId is null
+            && (
+                t.Kind == "conversation" && Need<CompanyThread>(db, t.ThreadId).Scope != "company"
+                || t.Kind != "conversation" && Role(e.RoleId).ShiftSkills.Contains(t.Skill)
+            )
+        )
+            context = context with { Stats = StatsLine(db, e) };
         if (Need<CompanyThread>(db, t.ThreadId).Scope == "company")
             context = context with
             {
@@ -753,7 +763,12 @@ public sealed partial class CompanyStore
                 if (t.Kind == "conversation")
                 {
                     body = TakeConnectLines(db, body, t);
-                    Message(db, Need<CompanyThread>(db, t.ThreadId), t.EmployeeId, body);
+                    var stats = Array.Empty<CompanyStatsChange>();
+                    if (Need<CompanyContext>(db, a.ContextId).Stats is not null)
+                        (body, stats) = TakeStatsLines(body, Need<CompanyEmployee>(db, t.EmployeeId), db);
+                    var reply = Message(db, Need<CompanyThread>(db, t.ThreadId), t.EmployeeId, body);
+                    if (stats.Length > 0)
+                        ProposeStats(db, t, reply, stats);
                     Put(db, t with { State = "completed", Version = t.Version + 1 });
                     Event(
                         db,
@@ -767,6 +782,15 @@ public sealed partial class CompanyStore
                 // Work may ask for a connection too (docs/adr/0046-connect-cards.md); a meeting turn does not.
                 if (t.MeetingId is null)
                     body = TakeConnectLines(db, body, t);
+                // A shift round may suggest a Stats change (docs/adr/0202); the report is kept without the lines.
+                var roundStats = Array.Empty<CompanyStatsChange>();
+                if (t.MeetingId is null && Need<CompanyContext>(db, a.ContextId).Stats is not null)
+                    (body, roundStats) = TakeStatsLines(
+                        body,
+                        Need<CompanyEmployee>(db, t.EmployeeId),
+                        db,
+                        StatsChangesPerRound
+                    );
                 var artifact = new CompanyArtifact(
                     Id(),
                     t.Id,
@@ -778,7 +802,9 @@ public sealed partial class CompanyStore
                     a.ContextId
                 );
                 Save(db, artifact, artifact.Id, t.Id, t.EmployeeId, artifact.State);
-                Message(db, Need<CompanyThread>(db, t.ThreadId), t.EmployeeId, body);
+                var report = Message(db, Need<CompanyThread>(db, t.ThreadId), t.EmployeeId, body);
+                if (roundStats.Length > 0)
+                    ProposeStats(db, t, report, roundStats);
                 Put(
                     db,
                     t with

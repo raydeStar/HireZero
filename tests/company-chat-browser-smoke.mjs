@@ -183,20 +183,18 @@ try {
   const originalThread = initial.data.threads.find(
     (t) => t.employeeId === developer.id,
   ).id;
+  // The header leads with the role and names the employee under it (docs/adr/0199).
+  const headerNames = (name) =>
+    "(()=>{const h=document.querySelector('.fe-topbar h1');return !!h&&h.parentElement.innerText.split(/\\n| · /).includes(" +
+    JSON.stringify(name) +
+    ")})()";
   const openEmployee = async (name) => {
     await evaluate(
       "[...document.querySelectorAll('.co-conversations .co-list')].find(b=>b.textContent.includes(" +
         JSON.stringify(name) +
         ")).click()",
     );
-    await until(
-      () =>
-        evaluate(
-          "document.querySelector('.fe-topbar h1')?.textContent===" +
-            JSON.stringify(name),
-        ),
-      name + " open",
-    );
+    await until(() => evaluate(headerNames(name)), name + " open");
     await until(
       () =>
         evaluate(
@@ -351,10 +349,7 @@ try {
     "[...document.querySelectorAll('.co-conversations .co-list')].find(b=>b.textContent.includes('Browser Developer renamed')).click()",
   );
   await until(
-    () =>
-      evaluate(
-        "document.querySelector('.fe-topbar h1')?.textContent==='Browser Developer renamed'",
-      ),
+    () => evaluate(headerNames("Browser Developer renamed")),
     "roundtrip back to original conversation",
   );
   await evaluate(

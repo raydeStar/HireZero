@@ -18,7 +18,8 @@ public sealed record CompanyReading(
 
 public sealed partial class CompanyStore
 {
-    public const int ReadingMeasures = 8;
+    // A role's numbers and up to eight tracked ones (docs/adr/0202).
+    public const int ReadingMeasures = 16;
     public const int ReadingWeeksShown = 26;
 
     // IF NOT EXISTS keeps older-schema test databases, which drop only the tables they know, able to step forward.

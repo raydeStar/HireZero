@@ -15,6 +15,7 @@ public sealed record CompanyRole(
     public Func<string, string, string>? ValidateInput { get; init; }
     public Func<string, string>? InstructionsForSkill { get; init; }
     public Action<SealedPlanProposal>? ValidatePlan { get; init; }
+    public Func<IReadOnlyDictionary<string, string>, EmployeeChart[]>? StatsCharts { get; init; }
     public string? UnavailableReason { get; init; }
     public bool WorkspaceClaims { get; init; }
     public bool CompanyOverview { get; init; }
@@ -48,6 +49,7 @@ public sealed record CompanyRole(
             ValidateInput = module.ValidateInput,
             InstructionsForSkill = module.InstructionsFor,
             ValidatePlan = module.ValidatePlan,
+            StatsCharts = module.StatsCharts,
             WorkspaceClaims = manifest.Capabilities.WorkspaceClaims,
             CompanyOverview = manifest.Capabilities.CompanyOverview,
             ExecutionSkills = manifest.SkillIds(SkillMode.Execution),
@@ -286,6 +288,10 @@ public sealed record CompanyContext(
     string Scope = "employee",
     // For a reply: the company's integrations and which are connected (docs/adr/0046-connect-cards.md).
     string? Connections = null,
+    // For a private reply: the employee's Stats page, charts in order and the numbers it can chart (docs/adr/0201).
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )] string? Stats = null,
     // Exact reviewed facts and their evidence, never whole unreviewed source pages.
     [property: System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull

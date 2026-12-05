@@ -1,6 +1,9 @@
 import { api } from "../lib/api";
 
-export type ConversationAttachment = { name: string; text: string; kind: "document" | "image-ocr" };
+// A stats-chart is the numbers of one Stats chart the owner asked about from that chart (docs/adr/0203).
+export type ConversationAttachment = { name: string; text: string; kind: "document" | "image-ocr" | "stats-chart" };
+export const attachmentKind = (kind: ConversationAttachment["kind"]) =>
+  kind === "image-ocr" ? "recognized text" : kind === "stats-chart" ? "chart numbers" : "document text";
 export const attachmentAccept = ".txt,.md,.docx,.pdf,.png,.jpg,.jpeg";
 export const attachmentBytes = (files: ConversationAttachment[]) =>
   files.reduce((total, file) => total + new TextEncoder().encode(file.text.trim()).length, 0);

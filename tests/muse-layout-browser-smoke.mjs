@@ -1,7 +1,8 @@
-// The Muse layout (docs/adr/0040-the-muse-layout.md), checked in headless Chrome against a disposable company-local host
-// with the compiled fake provider: the cockpit is pinned beside the conversation and lists what needs you; opening it
-// shows the work window beside a still-loaded chat; Work mode shows the board; on a narrower screen the cockpit is a
-// sheet opened from the top bar. No user browser profile or live provider.
+// The workspace layout (docs/adr/0040-the-muse-layout.md, as changed by docs/adr/0199-the-stream-desk-and-item-reader.md),
+// checked in headless Chrome against a disposable company-local host with the compiled fake provider: the work queue
+// is a sheet opened from the top bar at every width and lists what needs you; opening an item shows it full screen
+// in the reader, and its conversation is one click away; Work mode shows the board. No user browser profile or live
+// provider.
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -12,6 +13,8 @@ import {
   fetchTracker,
   freeLocalUrl,
   pageDiagnosis,
+  queueClose,
+  queueOpen,
   waiter,
 } from "./browser-smoke-wait.mjs";
 const repo = path.resolve(import.meta.dirname, "..");
@@ -172,23 +175,24 @@ try {
     `(async()=>{const s=await (await fetch('/api/company')).json();const m=s.data.employees.find(e=>e.roleId==='marketing');const th=s.data.threads.find(t=>t.employeeId===m.id&&(t.scope??'employee')==='employee');const r=await fetch('/api/company/actions',{method:'POST',headers:{'Content-Type':'application/json','X-Dev-Request':'1'},body:JSON.stringify({requestId:crypto.randomUUID(),action:'action.start',employeeId:m.id,threadId:th.id,skill:'ab-significance',body:JSON.stringify({'control-visitors':'1000','control-conversions':'50','variant-visitors':'1000','variant-conversions':'70',alpha:'5'})})});if(!r.ok)throw new Error('action '+r.status);return '/?view=employee&employee='+m.id+'&thread='+th.id;})()`,
   );
   await send("Page.navigate", { url: url + route });
+  // The work queue is never docked beside the page: it is a sheet, closed until asked for, that lists what needs you.
+  assert.equal(
+    await evaluate("!!document.querySelector('.co-cockpit')"),
+    false,
+    "The queue does not take room beside the page",
+  );
   await until(
     () =>
       evaluate(
-        "!!document.querySelector('.co-workspace.with-cockpit .co-cockpit [aria-label=\"Needs you\"] .fe-up-next-title')",
+        queueOpen +
+          "&&!!document.querySelector('dialog:modal .co-cockpit [aria-label=\"Needs you\"] .fe-up-next-title')",
       ),
-    "docked cockpit lists what needs you",
-  );
-  const docked = await evaluate(
-    "(()=>{const c=document.querySelector('.co-cockpit').getBoundingClientRect();return {right:Math.round(c.right),width:innerWidth,title:document.querySelector('[aria-label=\"Needs you\"] .fe-up-next-title span').textContent}})()",
-  );
-  assert.equal(
-    docked.right,
-    docked.width,
-    "The cockpit is pinned to the right edge",
+    "the queue sheet lists what needs you",
   );
   assert.match(
-    docked.title,
+    await evaluate(
+      "document.querySelector('[aria-label=\"Needs you\"] .fe-up-next-title span').textContent",
+    ),
     /Read an A\/B test result/,
     "Needs you names the work",
   );
@@ -200,7 +204,8 @@ try {
   await until(
     () =>
       evaluate(
-        "!!document.querySelector('.co-cockpit .co-needs-error button')",
+        queueOpen +
+          "&&!!document.querySelector('.co-cockpit .co-needs-error button')",
       ),
     "failed needs load exposes a retry",
   );
@@ -218,21 +223,19 @@ try {
     "?",
     "An unknown count is not zero",
   );
-  // Home opens on the lead employee's desk once work exists; the overview is one click away.
+  // Home opens on the desk once work exists; the overview is one click away.
+  const deskOverview =
+    "[...document.querySelectorAll('.hz-desk button')].find(b=>b.textContent.trim()==='Overview')";
   const homeOverview = async () => {
+    await evaluate(queueClose);
     await evaluate(
       "document.querySelector('.co-navigation button[aria-label=\"Home\"]').click()",
     );
     await until(
-      () =>
-        evaluate(
-          "!!document.querySelector('.co-home')||!!document.querySelector('.co-desk button[aria-label=\"Overview\"]')",
-        ),
+      () => evaluate("!!document.querySelector('.co-home')||!!" + deskOverview),
       "Home",
     );
-    await evaluate(
-      "document.querySelector('.co-desk button[aria-label=\"Overview\"]')?.click()",
-    );
+    await evaluate(deskOverview + "?.click()");
     await until(
       () => evaluate("!!document.querySelector('.co-home')"),
       "Home overview",
@@ -249,7 +252,8 @@ try {
   await until(
     () =>
       evaluate(
-        "!document.querySelector('.co-needs-error')&&!!document.querySelector('.co-cockpit [aria-label=\"Needs you\"] .fe-up-next-title')",
+        queueOpen +
+          "&&!document.querySelector('.co-needs-error')&&!!document.querySelector('.co-cockpit [aria-label=\"Needs you\"] .fe-up-next-title')",
       ),
     "read-only retry restores the waiting review",
   );
@@ -284,27 +288,38 @@ try {
   await send("Page.removeScriptToEvaluateOnNewDocument", {
     identifier: unavailableNeeds.identifier,
   });
-  // Opening it shows the work in focused review (docs/adr/0145-focused-deliverable-review.md); Show in chat puts the
-  // work window beside the chat, which stays loaded.
+  // Opening it closes the sheet and shows the work full screen in the reader (docs/adr/0199), never squeezed beside the
+  // chat; Open the conversation leaves the item for the chat it came from.
   await evaluate(
     "document.querySelector('[aria-label=\"Needs you\"] .fe-up-next-title').click()",
   );
   await until(
     () =>
       evaluate(
-        "location.search.includes('work=')&&location.search.includes('mode=work')&&!!document.querySelector('.co-work-window button[aria-label=\"Show in chat\"]')",
+        "location.search.includes('work=')&&location.search.includes('mode=work')&&!document.querySelector('dialog')&&!!document.querySelector('.hz-reader.co-work-window')&&!document.querySelector('.co-conversation')",
       ),
-    "needs item opens focused work review",
+    "needs item opens in the full-screen reader",
   );
-  await evaluate(
-    "document.querySelector('.co-work-window button[aria-label=\"Show in chat\"]').click()",
+  assert.equal(
+    await evaluate(
+      "(()=>{const r=document.querySelector('.hz-reader').getBoundingClientRect();return r.width>=Math.min(1240,innerWidth*0.5);})()",
+    ),
+    true,
+    "The reader has the width of the page, not a side panel",
   );
+  const openConversation =
+    "[...document.querySelectorAll('.hz-reader-bar button')].find(b=>b.textContent.trim()==='Open the conversation')";
+  await until(
+    () => evaluate("!!" + openConversation),
+    "the reader offers its conversation",
+  );
+  await evaluate(openConversation + ".click()");
   await until(
     () =>
       evaluate(
-        "location.search.includes('work=')&&!!document.querySelector('.co-chat-and-work .co-work-window')&&!!document.querySelector('.co-chat-and-work .co-conversation')",
+        "!location.search.includes('work=')&&!document.querySelector('.hz-reader')&&!!document.querySelector('.co-conversation')",
       ),
-    "work window beside the chat",
+    "Open the conversation leaves the item for the chat",
   );
   await until(
     () =>
@@ -313,32 +328,19 @@ try {
       ),
     "the conversation stays loaded",
   );
-  // The chat shows a placeholder for the open work instead of a second, separately loading copy (UX round 5).
+  // The conversation shows the work as its own card.
   await until(
-    () =>
-      evaluate(
-        "!!document.querySelector('.co-chat-and-work .co-conversation .co-work-placeholder')&&!document.querySelector('.co-chat-and-work .co-conversation .co-job-card')",
-      ),
-    "one copy of the open work",
+    () => evaluate("!!document.querySelector('.co-conversation .co-job-card')"),
+    "one copy of the work",
   );
-  // Work mode: the open work fills the panel; closing it shows the board.
+  // Work mode shows the board.
   await evaluate(
     "[...document.querySelectorAll('.co-mode button')].find(b=>b.textContent.startsWith('Work')).click()",
   );
   await until(
     () =>
       evaluate(
-        "location.search.includes('mode=work')&&!!document.querySelector('.co-work-window')",
-      ),
-    "work mode keeps the open work",
-  );
-  await evaluate(
-    "document.querySelector('button[aria-label=\"Close work\"]').click()",
-  );
-  await until(
-    () =>
-      evaluate(
-        "!!document.querySelector('.co-work-board [aria-label=\"Needs review\"] .co-work-item')",
+        "location.search.includes('mode=work')&&!!document.querySelector('.co-work-board [aria-label=\"Needs review\"] .co-work-item')",
       ),
     "the Work board groups the work",
   );
@@ -368,7 +370,7 @@ try {
     () => evaluate("!!document.querySelector('.co-work-board')"),
     "return to Work for shortcut checks",
   );
-  // Keyboard shortcuts (UX round 3): ? lists them, Esc closes, w switches mode, . hides the cockpit, g h goes Home.
+  // Keyboard shortcuts (UX round 3): ? lists them, Esc closes, w switches mode, . opens the work queue, g h goes Home.
   const key = async (k, modifiers = 0) => {
     const code =
       k === "Escape"
@@ -402,7 +404,7 @@ try {
       });
   };
   await evaluate(
-    "window.fixtureHelpReturn=document.querySelector('.co-navigation button[aria-label=\"Home\"]');window.fixtureHelpReturn.focus()",
+    "window.fixtureHelpReturn=document.querySelector('.co-conversations button[aria-label=\"Company Desk\"]');window.fixtureHelpReturn.focus()",
   );
   const beforeHelp = await evaluate("location.search");
   await key("?");
@@ -548,13 +550,13 @@ try {
   );
   await key(".");
   await until(
-    () => evaluate("!document.querySelector('.co-workspace.with-cockpit')"),
-    ". hides the cockpit",
+    () => evaluate("!!document.querySelector('dialog:modal .co-cockpit')"),
+    ". opens the work queue",
   );
-  await key(".");
+  await key("Escape");
   await until(
-    () => evaluate("!!document.querySelector('.co-workspace.with-cockpit')"),
-    ". shows the cockpit",
+    () => evaluate("!document.querySelector('dialog')"),
+    "Escape closes the work queue",
   );
   // The account menu (docs/adr/0197) holds the theme: System, Light and Dark set the page's theme.
   await evaluate("document.querySelector('.co-account-button').click()");
@@ -587,10 +589,10 @@ try {
   await key("g");
   await key("h");
   await until(
-    () => evaluate("!!document.querySelector('.co-home,.co-desk')"),
+    () => evaluate("!!document.querySelector('.co-home,.hz-desk')"),
     "g h goes Home",
   );
-  // Below laptop width (1024 px): no docked cockpit; the top bar opens it as a sheet.
+  // On a narrower screen the top bar opens the same sheet.
   await send("Emulation.setDeviceMetricsOverride", {
     width: 900,
     height: 750,
@@ -598,10 +600,7 @@ try {
     mobile: false,
   });
   await until(
-    () =>
-      evaluate(
-        "!document.querySelector('.co-workspace.with-cockpit')&&!!document.querySelector('button.co-cockpit-toggle')",
-      ),
+    () => evaluate("!!document.querySelector('button.co-cockpit-toggle')"),
     "cockpit toggle on a narrow screen",
   );
   assert.match(
@@ -676,12 +675,16 @@ try {
     deviceScaleFactor: 1,
     mobile: false,
   });
+  await delay(300);
+  assert.equal(
+    await evaluate("!!document.querySelector('dialog:modal .co-cockpit')"),
+    true,
+    "A wider window keeps the open queue as a sheet",
+  );
+  await evaluate(queueClose);
   await until(
-    () =>
-      evaluate(
-        "!document.querySelector('dialog')&&!!document.querySelector('.co-workspace.with-cockpit')",
-      ),
-    "wide layout replaces the modal with the dock",
+    () => evaluate("!document.querySelector('dialog')"),
+    "the queue closes on a wide screen",
   );
   await send("Emulation.setDeviceMetricsOverride", {
     width: 1000,
@@ -689,14 +692,11 @@ try {
     deviceScaleFactor: 1,
     mobile: false,
   });
-  await until(
-    () => evaluate("!document.querySelector('.co-workspace.with-cockpit')"),
-    "narrow layout restored",
-  );
+  await delay(300);
   assert.equal(
     await evaluate("!!document.querySelector('dialog')"),
     false,
-    "An old sheet does not reopen after a wide-to-narrow resize",
+    "A closed sheet does not reopen after a wide-to-narrow resize",
   );
   // On a phone the conversation list is a drawer, closed until opened (UX round 4).
   await send("Emulation.setDeviceMetricsOverride", {
@@ -841,7 +841,7 @@ try {
   await key("g");
   await key("h");
   await until(
-    () => evaluate("!!document.querySelector('.co-home,.co-desk')"),
+    () => evaluate("!!document.querySelector('.co-home,.hz-desk')"),
     "Home after company sections",
   );
   await evaluate("history.back()");
@@ -1077,14 +1077,15 @@ try {
     );
   const choose = (name) =>
     evaluate(
-      `[...document.querySelectorAll('.co-team-person-row .co-person')].find(button=>button.querySelector('b').textContent===${JSON.stringify(name)}).click()`,
+      `[...document.querySelectorAll('.co-team-person-row .co-person')].find(button=>(button.getAttribute('aria-label')+' · ').startsWith(${JSON.stringify(name + " · ")})).click()`,
     );
   await choose(employee.name);
   await evaluate(
     "[...document.querySelectorAll('.co-employee-menu button')].find(button=>button.textContent.includes('Conversation')).click()",
   );
   await until(
-    async () => (await queueOrder()).length === 2,
+    async () =>
+      !!(await evaluate("!!" + queueOpen)) && (await queueOrder()).length === 2,
     "selected employee sees only their queued tasks",
   );
   assert.deepEqual(await queueOrder(), [first.id, second.id]);
@@ -1120,9 +1121,9 @@ try {
     return items.sort((a, b) => a.id.localeCompare(b.id));
   };
   const beforeReorder = await queuedRecords();
-  await evaluate("document.querySelector('.co-queue-reorder').click()");
+  // Drag to reorder, or Alt+Up and Alt+Down on the handle (the Reorder button is gone, docs/adr/0199).
   await evaluate(
-    `document.querySelector('[data-work-id="${second.id}"] .co-queue-moves button').click()`,
+    `document.querySelector('[data-work-id="${second.id}"] .co-queue-grip').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',altKey:true,bubbles:true}))`,
   );
   assert.deepEqual(await queueOrder(), [second.id, first.id]);
   await evaluate(
@@ -1133,6 +1134,7 @@ try {
     [second.id, middle.id, first.id],
     "An employee move preserves the colleague’s slot",
   );
+  await evaluate(queueClose);
   await until(
     () =>
       evaluate(
@@ -1169,6 +1171,14 @@ try {
   await evaluate(
     `(()=>{const box=document.querySelector('.co-conversation-composer .fe-composer textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'An unsent fictional reply');box.dispatchEvent(new Event('input',{bubbles:true}));})()`,
   );
+  await until(
+    () =>
+      evaluate(
+        queueOpen +
+          `&&!!document.querySelector('[data-work-id="${second.id}"] .fe-up-next-title')`,
+      ),
+    "the queue lists the second task",
+  );
   await evaluate(
     `document.querySelector('[data-work-id="${second.id}"] .fe-up-next-title').click()`,
   );
@@ -1187,6 +1197,13 @@ try {
       ),
     "switches employee",
   );
+  await until(
+    () =>
+      evaluate(
+        queueOpen + "&&!!document.querySelector('.co-queue-scope-everyone')",
+      ),
+    "the colleague's queue",
+  );
   assert.equal(
     await evaluate(
       "(()=>{const button=document.querySelector('.co-queue-scope-everyone');return button.scrollWidth<=button.clientWidth;})()",
@@ -1194,16 +1211,15 @@ try {
     true,
     "A long employee name leaves Everyone readable",
   );
+  await evaluate(queueClose);
+  // Choosing an employee opens their conversation, never an item that was open when the owner last left them.
   await choose(employee.name);
   await until(
     () =>
       evaluate(
-        `new URLSearchParams(location.search).get('work')===${JSON.stringify(second.id)}`,
+        `new URLSearchParams(location.search).get('employee')===${JSON.stringify(employee.id)}&&!location.search.includes('work=')&&!document.querySelector('.hz-reader')`,
       ),
-    "switching back restores the open task",
-  );
-  await evaluate(
-    "document.querySelector('.co-work-window [aria-label=\"Close work\"]').click()",
+    "switching back opens the conversation, not the item",
   );
   const hasDraft = () =>
     evaluate(
@@ -1220,7 +1236,8 @@ try {
     "the manual editor reopens with its draft after refresh",
   );
   await until(
-    async () => (await queueOrder()).length === 2,
+    async () =>
+      !!(await evaluate("!!" + queueOpen)) && (await queueOrder()).length === 2,
     "queue reloads for selected employee",
   );
   assert.deepEqual(
@@ -1228,6 +1245,7 @@ try {
     [second.id, first.id],
     "Priority survives refresh",
   );
+  await evaluate(queueClose);
   await evaluate(
     "[...document.querySelectorAll('.co-employee-menu button')].find(button=>button.textContent.includes('My work')).click()",
   );
@@ -1254,7 +1272,7 @@ try {
 
   assert.equal(errors.length, 0, "No uncaught UI exceptions");
   console.log(
-    "PASS real Chrome Muse layout: home overview, real keyboard shortcuts, modal focus and background isolation, Escape/backdrop focus restoration, responsive docking, exact cockpit work navigation, theme switch, loaded chat and work board, drawer Escape, Workspace tools reaching every section by Ctrl+K and search, company section history and reload, employee switching, private draft recovery, and persisted queue order. The doorway now has a doorman.",
+    "PASS real Chrome Muse layout: home overview, real keyboard shortcuts, modal focus and background isolation, Escape/backdrop focus restoration, the queue sheet at every width, exact queue work navigation into the reader, theme switch, loaded chat and work board, drawer Escape, Workspace tools reaching every section by Ctrl+K and search, company section history and reload, employee switching, private draft recovery, and persisted queue order. The doorway now has a doorman.",
   );
   await send("Browser.close").catch(() => {});
 } catch (e) {

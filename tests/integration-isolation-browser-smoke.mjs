@@ -13,6 +13,8 @@ import {
   pageDiagnosis,
   pageIdle,
   waiter,
+  queueClose,
+  queueOpen,
 } from "./browser-smoke-wait.mjs";
 const repo = path.resolve(import.meta.dirname, "..");
 const temporary = await fs.mkdtemp(
@@ -792,6 +794,13 @@ try {
         true,
       );
       if (size === "desktop") {
+        await until(
+          () =>
+            evaluate(
+              queueOpen + ",!!document.querySelector('.fe-cockpit-body')",
+            ),
+          "the work queue opens",
+        );
         assert.equal(
           await evaluate(
             "(()=>{const panel=document.querySelector('.fe-cockpit-body');return panel.scrollWidth<=panel.clientWidth;})()",
@@ -805,6 +814,8 @@ try {
           ),
           canWork,
         );
+        await evaluate(queueClose);
+        await delay(150);
       }
       const shot = await send("Page.captureScreenshot", {
         format: "png",

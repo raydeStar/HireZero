@@ -72,6 +72,16 @@ public sealed partial class CompanyStore
                 return SaveScheduleDraft(db, c);
             case "reading.record":
                 return RecordReading(db, c);
+            case "dashboard.save":
+                return SaveDashboard(db, c);
+            case "stats.apply":
+                return DecideStatsProposal(db, c, apply: true);
+            case "stats.dismiss":
+                return DecideStatsProposal(db, c, apply: false);
+            case "tracked.add":
+                return AddTrackedCommand(db, c);
+            case "tracked.stop":
+                return StopTracked(db, c);
             case "schedule.review":
                 return ReviewSchedule(db, c);
             case "document.save":

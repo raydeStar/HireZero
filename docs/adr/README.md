@@ -44,7 +44,7 @@ is never rewritten after acceptance; a changed decision gets a new record that s
 | [0037](0037-loaded-action-choices.md) | Loaded action choices | Accepted |
 | [0038](0038-integration-setup-in-the-app.md) | Integration setup in the app | Accepted, partly superseded by 0039 |
 | [0039](0039-integrations-start-without-a-restart.md) | Integrations start without a restart | Accepted |
-| [0040](0040-the-muse-layout.md) | The Muse layout for the company workspace | Accepted |
+| [0040](0040-the-muse-layout.md) | The Muse layout for the company workspace | Accepted; pinned cockpit and work window beside the chat superseded by 0199 |
 | [0041](0041-context-drafted-from-sources.md) | Department context drafted from sources | Accepted |
 | [0042](0042-openrouter-low-effort-and-a-price-ceiling.md) | OpenRouter calls use low effort and a price ceiling | Accepted |
 | [0043](0043-context-after-onboarding-and-company-facts.md) | Context after onboarding, and company facts | Accepted |
@@ -199,4 +199,8 @@ is never rewritten after acceptance; a changed decision gets a new record that s
 | [0195](0195-from-a-github-issue-to-a-pull-request.md) | The Developer goes from a GitHub issue to a pull request | Proposed; watched issues, read-only scoping, plan card, one yes to pull request or merge |
 | [0196](0196-runtime-hands-connector-reach-hirezero-gate.md) | The runtime is the hands, connectors are the reach, HireZero is the gate | Proposed; plan runs in a per-plan sandboxed agent runtime; catalog MCP connectors behind a gate that classifies read, write and never tools; exact steps stay HireZero's |
 | [0197](0197-the-desk-redesign.md) | The desk redesign | Proposed; owner's mockup as direction, morning desk, four-tab task drawer, employees as people, Workspace tools in-app, every current feature keeps a home |
-| [0199](0199-the-stream-desk-and-item-reader.md) | The stream desk and the item reader | Accepted; one-column desk in the employee's first-person words, role before name with the owner choosing names, one sidebar listing every screen, full-screen reader to come; built in slices behind a switch |
+| [0199](0199-the-stream-desk-and-item-reader.md) | The stream desk and the item reader | Accepted; one-column desk in the employee's first-person words, role before name with the owner choosing names, one sidebar listing every screen, full-screen reader for items with a task; the only desk, the classic desk, task drawer and docked queue retired |
+| [0200](0200-stats-charts-in-the-company.md) | Stats charts saved in the company | Accepted; number, trend, bars and steps charts drawn by the app, the layout a Core record per page instead of browser storage, roles add charts from their module (Marketing's goal ladder) |
+| [0201](0201-stats-changes-from-the-conversation.md) | Stats changes asked for in the conversation | Accepted; the reply sees the Stats page and may end with `[stats: …]` tags from a closed list, Core checks them into a proposal card, an approver or owner applies it in one save; no new sources |
+| [0202](0202-tracked-numbers.md) | Tracked numbers, and Stats suggestions from rounds | Accepted; a tracked number is a Core record (counted by the owner or filled from site analytics), a week holds up to 16 numbers, chat can start tracking, shift rounds may suggest up to two changes, open suggestions also on Stats |
+| [0203](0203-asking-about-a-stats-chart.md) | Asking about a Stats chart | Accepted; an Ask button on each chart opens a dialog, Send in chat sends the question through the chat's own Send with the chart's numbers as a `stats-chart` attachment, and the chat shows which chart it is about |
