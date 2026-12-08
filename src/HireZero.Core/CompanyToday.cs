@@ -98,6 +98,32 @@ public sealed partial class CompanyStore
                     : t.Skill;
                 string Skill(string taskId) => tasks.TryGetValue(taskId, out var t) ? Name(t) : "work";
                 var needs = new List<CompanyNeed>();
+                // Work an employee offered comes first: it is the one item that starts with a question (ADR 0205).
+                foreach (
+                    var ask in All<CompanyAsk>(db)
+                        .Where(a =>
+                            a.State == "open"
+                            && employees.TryGetValue(a.EmployeeId, out var asker)
+                            && asker.State != "retired"
+                        )
+                )
+                {
+                    var kept = ask.Steps.Count(s => !s.Removed);
+                    needs.Add(
+                        new CompanyNeed(
+                            "ask",
+                            ask.Question,
+                            (kept == 1 ? "1 step" : kept + " steps")
+                                + " to change, drop or add to the work queue. Nothing is queued until you say yes.",
+                            ask.EmployeeId,
+                            null
+                        )
+                        {
+                            ThreadId = ask.ThreadId,
+                            TargetId = ask.Id,
+                        }
+                    );
+                }
                 foreach (
                     var memory in All<CompanyMemoryItem>(db)
                         .Where(m =>

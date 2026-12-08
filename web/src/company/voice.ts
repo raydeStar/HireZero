@@ -98,6 +98,9 @@ export function needVoice(need: VoiceNeed): Voice {
     }
     case "onboarding":
       return { say: "I can't start until my onboarding is finished.", open: "Finish onboarding" };
+    // Work the employee offered (docs/adr/0205): the title is already its own question.
+    case "ask":
+      return { say: need.title, open: "Look at the steps" };
     case "plan":
       return { say: `I've proposed a plan: ${need.title}`, open: "Read the plan" };
     case "memory":

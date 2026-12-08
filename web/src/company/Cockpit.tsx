@@ -109,6 +109,8 @@ export function workTitle(snapshot: Snapshot, task: Work) {
   if (task.planId && task.kind === "work" && task.skill === "chat") return workRequestLine(task) || "Plan assignment";
   const d = snapshot.data,
     employee = d.employees.find((e) => e.id === task.employeeId);
+  // A step of an accepted ask is named by its own words, so the queue shows the steps the owner kept (ADR 0205).
+  if (d.asks?.some((ask) => ask.tasks?.includes(task.id)) && workRequestLine(task)) return workRequestLine(task);
   return workName(
     d.roles.find((r) => r.id === employee?.roleId),
     task.skill,

@@ -289,6 +289,7 @@ public sealed partial class CompanyStore
                                 )
                                 + ConnectInstructions
                                 + (context.Stats is null ? "" : StatsInstructions)
+                                + (AsksAllowed(db, task, role) ? AskInstructions : "")
                             : ""
                     )
                     + (
@@ -323,6 +324,8 @@ public sealed partial class CompanyStore
             instructions += ShiftInstructions;
         if (context.Stats is not null && !conversation)
             instructions += StatsRoundInstructions;
+        if (!conversation && AsksAllowed(db, task, role))
+            instructions += AskRoundInstructions;
         if (context.Lessons is not null)
             instructions += LessonInstructions;
         if (context.FreshSignals is not null)

@@ -12,6 +12,7 @@ import { useMemberAccess } from "./MemberAccess";
 import { PlanCard } from "./PlanCard";
 import { weekLabel } from "./StatCharts";
 import { leadEmployee } from "./TeamNote";
+import { AskCard } from "./AskCard";
 import { useNow } from "./time";
 import { deskHeadline, employeeLabel, needVoice } from "./voice";
 import { deskGoal, homeActions, homeCards, noteLines, roleIdentity } from "../roles/company";
@@ -192,6 +193,9 @@ export function StreamDesk({
     const plan = need.kind === "sealed-plan" ? plans.find((p) => p.id === need.targetId) : undefined;
     if (plan) return <PlanCard key={need.key} hero={first} snapshot={snapshot} plan={plan} busy={busy} run={run} />;
     const voice = needVoice(need);
+    // Work the employee offered is answered here: its whole content is the question and the steps (ADR 0205).
+    const ask =
+      need.kind === "ask" ? (d.asks ?? []).find((a) => a.id === need.targetId && a.state === "open") : undefined;
     const named = employee ? label(employee) : undefined;
     // Several items can read the same ("My morning round is ready"); the day each was last touched tells them apart.
     const at = touched(need);
@@ -221,10 +225,13 @@ export function StreamDesk({
             </div>
             <h3 className="hz-lead-say">{voice.say}</h3>
             {voice.more && <p>{voice.more}</p>}
+            {ask && <AskCard ask={ask} canWork={canWork} busy={busy} run={run} heading={false} />}
             <div className="hz-actions">
-              <button className="hz-button hz-button-strong" onClick={() => onOpenNeed(need)}>
-                {voice.open}
-              </button>
+              {!ask && (
+                <button className="hz-button hz-button-strong" onClick={() => onOpenNeed(need)}>
+                  {voice.open}
+                </button>
+              )}
               {employee && deskThread(snapshot, employee) && (
                 <button className="hz-button" onClick={() => talkTo(employee)}>
                   Talk to {named?.also ?? named?.lead} about it

@@ -137,6 +137,13 @@ public sealed record EmployeeSkill(string Id, string Name, string Description, S
     // numbers and where its recent work stands, so each round can move unfinished work forward.
     public bool ShiftContext { get; init; }
 
+    // The skill a step of an accepted ask is queued as (docs/adr/0205-asks-with-steps.md): it takes the owner's words
+    // as plain text. A role that marks one may offer work on its own; the first marked skill is used.
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault
+    )]
+    public bool AskStep { get; init; }
+
     [System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     )]

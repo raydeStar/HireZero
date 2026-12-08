@@ -78,6 +78,12 @@ public sealed partial class CompanyStore
                 return DecideStatsProposal(db, c, apply: true);
             case "stats.dismiss":
                 return DecideStatsProposal(db, c, apply: false);
+            case "ask.step":
+                return ChangeAskStep(db, c);
+            case "ask.approve":
+                return ApproveAsk(db, c);
+            case "ask.decline":
+                return DeclineAsk(db, c);
             case "tracked.add":
                 return AddTrackedCommand(db, c);
             case "tracked.stop":

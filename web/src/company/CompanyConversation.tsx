@@ -24,7 +24,8 @@ import {
 import { api } from "../lib/api";
 import { roleIdentity, skillInput } from "../roles/company";
 import { EmployeeActions } from "./EmployeeActions";
-import type { Employee, Event, SealedPlan, Snapshot, StatsProposal, ThreadDetail, Work } from "./api";
+import type { Ask, Employee, Event, SealedPlan, Snapshot, StatsProposal, ThreadDetail, Work } from "./api";
+import { AskCard } from "./AskCard";
 import { PlanCard } from "./PlanCard";
 import { RoleArt } from "./RoleArt";
 import { ConversationJob } from "./ConversationJob";
@@ -305,6 +306,9 @@ export function CompanyConversation({
       onOpenStats={onOpenStats}
     />
   );
+  // Work this employee offered here, after the reply that offered it (docs/adr/0205).
+  const asks = company ? [] : (d.asks ?? []).filter((a) => a.threadId === shownThread);
+  const askCard = (ask: Ask) => <AskCard key={ask.id} ask={ask} canWork={canWork} busy={busy} run={run} />;
   const latestReply = messages.filter((m) => m.author !== "owner").at(-1)?.id;
   // Your newest messages end the conversation until they are answered: cards that always come last (Connect cards, a
   // shift's latest round) sit just above them, so what you just sent is at the bottom (owner, 2026-12-04).
@@ -314,7 +318,8 @@ export function CompanyConversation({
       m.author !== "owner" ||
       tasks.some((t) => t.kind !== "conversation" && anchorOf(t) === m.sequence) ||
       plans.some((p) => placedAt(p.afterSequence) === m.sequence) ||
-      suggestions.some((p) => placedAt(p.afterSequence) === m.sequence)
+      suggestions.some((p) => placedAt(p.afterSequence) === m.sequence) ||
+      asks.some((a) => placedAt(a.afterSequence) === m.sequence)
         ? i
         : last,
     -1,
@@ -797,6 +802,7 @@ export function CompanyConversation({
               {plans.filter((p) => Number.isNaN(placedAt(p.afterSequence))).map(planCard)}
               {orphaned.map(job)}
               {suggestions.filter((p) => Number.isNaN(placedAt(p.afterSequence))).map(statsCard)}
+              {asks.filter((a) => Number.isNaN(placedAt(a.afterSequence))).map(askCard)}
               {messages.map((message) => {
                 const fields = message.author === "owner" ? undefined : replyFields(message.body);
                 return (
@@ -875,6 +881,7 @@ export function CompanyConversation({
                     {tasks.filter((t) => anchorOf(t) === message.sequence).map(job)}
                     {plans.filter((p) => placedAt(p.afterSequence) === message.sequence).map(planCard)}
                     {suggestions.filter((p) => placedAt(p.afterSequence) === message.sequence).map(statsCard)}
+                    {asks.filter((a) => placedAt(a.afterSequence) === message.sequence).map(askCard)}
                   </Fragment>
                 );
               })}

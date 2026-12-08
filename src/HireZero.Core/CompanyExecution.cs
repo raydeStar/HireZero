@@ -766,9 +766,17 @@ public sealed partial class CompanyStore
                     var stats = Array.Empty<CompanyStatsChange>();
                     if (Need<CompanyContext>(db, a.ContextId).Stats is not null)
                         (body, stats) = TakeStatsLines(body, Need<CompanyEmployee>(db, t.EmployeeId), db);
+                    // A private reply may offer work with its steps (docs/adr/0205); the lines leave the text.
+                    var asking = Role(Need<CompanyEmployee>(db, t.EmployeeId).RoleId);
+                    string? question = null;
+                    string[] steps = [];
+                    if (AsksAllowed(db, t, asking))
+                        (body, question, steps) = TakeAskLines(body);
                     var reply = Message(db, Need<CompanyThread>(db, t.ThreadId), t.EmployeeId, body);
                     if (stats.Length > 0)
                         ProposeStats(db, t, reply, stats);
+                    if (question is not null)
+                        RaiseAsk(db, t, reply, asking.AskSkill!, question, steps);
                     Put(db, t with { State = "completed", Version = t.Version + 1 });
                     Event(
                         db,
@@ -791,6 +799,12 @@ public sealed partial class CompanyStore
                         db,
                         StatsChangesPerRound
                     );
+                // So may a shift round (docs/adr/0205): the report is kept without the lines.
+                var roundRole = Role(Need<CompanyEmployee>(db, t.EmployeeId).RoleId);
+                string? roundQuestion = null;
+                string[] roundSteps = [];
+                if (AsksAllowed(db, t, roundRole))
+                    (body, roundQuestion, roundSteps) = TakeAskLines(body);
                 var artifact = new CompanyArtifact(
                     Id(),
                     t.Id,
@@ -805,6 +819,8 @@ public sealed partial class CompanyStore
                 var report = Message(db, Need<CompanyThread>(db, t.ThreadId), t.EmployeeId, body);
                 if (roundStats.Length > 0)
                     ProposeStats(db, t, report, roundStats);
+                if (roundQuestion is not null)
+                    RaiseAsk(db, t, report, roundRole.AskSkill!, roundQuestion, roundSteps);
                 Put(
                     db,
                     t with

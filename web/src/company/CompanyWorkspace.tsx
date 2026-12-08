@@ -505,6 +505,17 @@ function CompanyWorkspaceContent({
     // A Connect card opens the conversation it lives in (docs/adr/0046-connect-cards.md).
     else if (need.kind === "connection" && need.employeeId && need.threadId)
       openConversation(need.employeeId, need.threadId);
+    // Work an employee offered waits as a card in its conversation (docs/adr/0205).
+    else if (need.kind === "ask" && need.employeeId && need.threadId) {
+      openConversation(need.employeeId, need.threadId);
+      window.setTimeout(
+        () =>
+          document
+            .querySelector(`[data-ask-id="${CSS.escape(need.targetId ?? "")}"]`)
+            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        600,
+      );
+    }
     // An assistant's request has no conversation; its card waits on the Integrations page.
     else if (need.kind === "connection") openHub("integrations");
     else if (need.kind === "business-freshness") openHub("business");

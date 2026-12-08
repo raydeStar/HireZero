@@ -25,6 +25,9 @@ public sealed record CompanyRole(
     public string[] PublishingActions { get; init; } = [];
     public string[] OptionalOnboardingFields { get; init; } = [];
     public string[] ShiftSkills { get; init; } = [];
+
+    // The skill a step of an accepted ask is queued as; a role without one never offers work on its own (ADR 0205).
+    public string? AskSkill { get; init; }
     public EmployeeManifest? Manifest { get; init; }
 
     // A skill's or action's name as the module declares it, so the owner never reads an id.
@@ -62,6 +65,7 @@ public sealed record CompanyRole(
             PublishingActions = [.. manifest.Actions.Where(a => a.Publishes).Select(a => a.Id)],
             OptionalOnboardingFields = [.. manifest.Onboarding.Fields.Where(f => f.Optional).Select(f => f.Id)],
             ShiftSkills = [.. manifest.Skills.Where(s => s.ShiftContext).Select(s => s.Id)],
+            AskSkill = manifest.Skills.FirstOrDefault(s => s.AskStep)?.Id,
             Manifest = manifest,
         };
     }

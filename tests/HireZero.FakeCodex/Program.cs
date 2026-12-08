@@ -790,6 +790,10 @@ while (await Console.In.ReadLineAsync() is { } line)
                     body =
                         "SIMULATED MARKETING REVIEW - synthetic fixture only. [APP-UI-01] Test suggestion: make the fictional onboarding explanation clearer. This is test output, not an actual product finding. No actions were performed.";
                 }
+                // A reply that offers work with its steps (docs/adr/0205-asks-with-steps.md).
+                if (prompt.Contains("ASK_FIXTURE", StringComparison.Ordinal))
+                    body =
+                        "Fictional reply: search is where new visitors would come from.\n[ask: May I make the fictional site easier to find in search?]\n[step: Rewrite the home page title]\n[step: Add a plain page for each kit]\n[step: Write alt text for the product photos]";
                 if (prompt.Contains("REPOSITORY_REVIEW_FIXTURE", StringComparison.Ordinal))
                 {
                     if (role != "developer")

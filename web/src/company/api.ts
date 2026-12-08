@@ -278,6 +278,20 @@ export type StatsProposal = {
   state: "open" | "applied" | "dismissed" | "replaced";
   version: number;
 };
+// Work an employee offers on its own (docs/adr/0205): one question and the steps it would take. Nothing is queued until
+// someone who can work says yes; then each kept step is one task on the work queue.
+export type AskStep = { id: string; text: string; original?: string | null; removed?: boolean };
+export type Ask = {
+  id: string;
+  employeeId: string;
+  threadId: string;
+  afterSequence: number;
+  question: string;
+  steps: AskStep[];
+  state: "open" | "queued" | "declined" | "replaced";
+  version: number;
+  tasks?: string[];
+};
 // A number a Stats page tracks beyond the role's own (docs/adr/0202): counted by the owner, or a site-analytics count
 // the weekly form fills in. Values still arrive as saved weekly readings.
 export type TrackedSource = "owner" | "site:visitors" | "site:page-views" | "site:sign-ups" | "site:new-accounts";
@@ -474,6 +488,7 @@ export type Snapshot = {
     // Each active employee's default Stats charts, computed by Core with the role's own charts first.
     chartDefaults?: Record<string, Chart[]>;
     statsProposals?: StatsProposal[];
+    asks?: Ask[];
     trackedNumbers?: TrackedNumber[];
     // When each task's first and latest events happened, by task id.
     taskTimes?: Record<string, { started: string; updated: string }>;

@@ -87,8 +87,8 @@ pages are unchanged.
 Drawn on the board and deliberately left for their own decisions, because each needs more than the desk:
 
 - **An ask with steps.** "May I change the site for search? I will do A, B, C" with each step editable, removable and
-  restorable, and one button that puts the kept steps on the work queue. Core has no record for an ask with steps and
-  approval is all-or-nothing today.
+  restorable, and one button that puts the kept steps on the work queue. Built next, as
+  [ADR 0205](0205-asks-with-steps.md).
 - **Clear all** for old items. What clearing means (read, closed, or hidden) is the owner's call per kind.
 - **The employee picks the one thing and says why.** Today the order is the server's and "Not today" is the owner's
   override.

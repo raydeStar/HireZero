@@ -45,6 +45,7 @@ public sealed class MarketingModule : IEmployeeModule
                 )
                 {
                     MeasuredProfile = CompanyMeasuredPolicy.DeliverableProfile,
+                    AskStep = true,
                 },
                 new(
                     MarketingLadder.Skill,

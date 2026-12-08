@@ -72,6 +72,7 @@ public sealed partial class CompanyStore
         [typeof(CompanyDashboard)] = "co_dashboards",
         [typeof(CompanyStatsProposal)] = "co_stats_proposals",
         [typeof(CompanyTrackedNumber)] = "co_tracked_numbers",
+        [typeof(CompanyAsk)] = "co_asks",
         [typeof(CompanySealedPlan)] = "co_sealed_plans",
         [typeof(CompanyTaskCostReview)] = "co_task_cost_reviews",
         [typeof(CompanyUsagePolicy)] = "co_usage_policy",
@@ -187,6 +188,8 @@ public sealed partial class CompanyStore
                     StatsProposalSchema,
                     // Numbers a Stats page tracks (docs/adr/0202).
                     TrackedNumberSchema,
+                    // Work an employee offers, with its steps (docs/adr/0205).
+                    AskSchema,
                 ];
                 try
                 {
@@ -269,6 +272,7 @@ public sealed partial class CompanyStore
                         or "co_dashboards"
                         or "co_stats_proposals"
                         or "co_tracked_numbers"
+                        or "co_asks"
                     )
             )
         )
@@ -542,6 +546,7 @@ public sealed partial class CompanyStore
                         r.ExecutionSkills,
                         r.PublishingSkills,
                         r.ShiftSkills,
+                        r.AskSkill,
                         skillNames = r.Skills.ToDictionary(s => s, r.WorkName),
                         summary = r.Manifest?.Summary,
                         onboarding = r.Manifest is { Onboarding: var o }
@@ -580,6 +585,8 @@ public sealed partial class CompanyStore
                         .Where(e => e.State != "retired")
                         .ToDictionary(e => e.Id, e => DefaultCharts(db, e)),
                     statsProposals = All<CompanyStatsProposal>(db),
+                    // Work employees offered on their own, with their steps (docs/adr/0205).
+                    asks = All<CompanyAsk>(db),
                     // Numbers each Stats page tracks (docs/adr/0202).
                     trackedNumbers = All<CompanyTrackedNumber>(db).Where(t => t.State == "tracked"),
                     sealedPlans = All<CompanySealedPlan>(db),
