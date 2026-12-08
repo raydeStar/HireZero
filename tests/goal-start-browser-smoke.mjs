@@ -936,10 +936,27 @@ try {
     identifier: nextDayClock.identifier,
   });
   await send("Page.navigate", { url: url + "/" });
-  await text("What do you want to happen next?");
+  // A next request starts from the work queue's New goal dialog (docs/adr/0207-ranked-goals.md): the one-off draft
+  // is one button away in it.
+  const openNewGoal = async () => {
+    await until(
+      () =>
+        evaluate(
+          "(()=>{if(document.querySelector('.co-cockpit-add'))return true;document.querySelector('.co-cockpit-toggle')?.click();return false})()",
+        ),
+      "the work queue's New goal button",
+    );
+    await evaluate("document.querySelector('.co-cockpit-add').click()");
+    await until(
+      () => evaluate("!!document.querySelector('.hz-goal-dialog')"),
+      "the New goal dialog",
+    );
+  };
+  await openNewGoal();
   await evaluate(
-    "(()=>{const i=document.querySelector('#co-outcome-input');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'Promote the spring open day');i.dispatchEvent(new Event('input',{bubbles:true}));i.form.requestSubmit();})()",
+    "(()=>{const t=document.querySelector('.hz-goal-dialog textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,'Promote the spring open day');t.dispatchEvent(new Event('input',{bubbles:true}));})()",
   );
+  await click("Get a one-off draft instead");
   await until(
     () =>
       evaluate(
@@ -972,6 +989,7 @@ try {
     "Write one welcome email with a practical checklist for returning paper-kit subscribers.",
   );
   await send("Page.reload");
+  await openNewGoal();
   await until(
     () =>
       evaluate(

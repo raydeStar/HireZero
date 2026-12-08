@@ -388,7 +388,7 @@ export function Cockpit({
         <ListOrdered size={18} aria-hidden="true" />
         <h2>Work queue</h2>
         {onNewOutcome && (
-          <button className="co-cockpit-add" onClick={onNewOutcome} title="New outcome" aria-label="New outcome">
+          <button className="co-cockpit-add" onClick={onNewOutcome} title="New goal" aria-label="New goal">
             <Plus size={16} />
           </button>
         )}

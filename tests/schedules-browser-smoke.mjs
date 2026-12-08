@@ -956,7 +956,9 @@ try {
       "base64",
     ),
   );
-  await evaluate("document.querySelector('.co-inbox-toggle').click()");
+  await evaluate(
+    "(async()=>{document.querySelector('.co-inbox-toggle').click();for(let i=0;i<100&&!document.querySelector('.co-notify-all');i++)await new Promise(r=>setTimeout(r,20));document.querySelector('.co-notify-all').click()})()",
+  );
   await until(
     () => evaluate("!!document.querySelector('.co-inbox-items button')"),
     "Recurring result in inbox",

@@ -532,6 +532,244 @@
     color: var(--hz-muted);
   }
 
+  /* When the numbers stop: said in the panel, next to the form that fills them in (ADR 0206). */
+  & .hz-business-gap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--hz-hair);
+    background: var(--hz-tint);
+    color: var(--hz-tint-ink);
+  }
+  & .hz-business-gap p {
+    flex: 1 1 320px;
+    margin: 0;
+    font-size: 14px;
+  }
+  & .hz-numbers-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--hz-hair);
+    background: var(--hz-sub);
+  }
+  & .hz-numbers-form p {
+    margin: 0;
+  }
+  & .hz-numbers-week {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 320px;
+  }
+  & .hz-numbers-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  & .hz-numbers-fields label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--hz-muted);
+  }
+  & .hz-numbers-form select,
+  & .hz-numbers-fields input {
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--hz-line);
+    border-radius: 8px;
+    background: var(--hz-surface);
+    color: var(--hz-ink);
+    font: inherit;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .hz-desk-facts {
+    margin: 0;
+  }
+
+  /* Your goals (ADR 0207): ranked rows, the first one marked, with small square tools on the right. */
+  & .hz-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: var(--hz-muted);
+    cursor: pointer;
+  }
+  & .hz-icon:hover:not(:disabled) {
+    border-color: var(--hz-line);
+    color: var(--hz-ink);
+  }
+  & .hz-icon:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  & .hz-goal-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  & .hz-goal {
+    display: grid;
+    grid-template-columns: 32px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px 10px 20px;
+    border-top: 1px solid var(--hz-hair);
+  }
+  & .hz-goal-rank {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--hz-sunk);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  & .hz-goal-first .hz-goal-rank {
+    background: var(--hz-mark);
+    color: var(--hz-surface);
+  }
+  & .hz-goal-text {
+    margin: 0;
+    font-size: 16px;
+  }
+  & .hz-goal-first .hz-goal-text {
+    font-weight: 600;
+  }
+  & .hz-goal-tools {
+    display: inline-flex;
+    gap: 2px;
+  }
+  & .hz-goal-edit {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  & .hz-goal-edit input {
+    flex: 1 1 280px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--hz-line);
+    border-radius: 8px;
+    background: var(--hz-surface);
+    color: var(--hz-ink);
+    font: inherit;
+  }
+  & .hz-goals-empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--hz-hair);
+  }
+  & .hz-goals-empty p {
+    flex: 1 1 320px;
+    margin: 0;
+  }
+  & .hz-goals-closed ul {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  & .hz-goals-closed li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    color: var(--hz-ink);
+  }
+
+  /* The New goal dialog: the desk's look inside a centred card, with a field big enough to write in. */
+  & .hz-goal-dialog {
+    width: min(620px, 94vw);
+    max-height: 88vh;
+    padding: 22px 24px;
+  }
+  & .hz-desk.hz-desk-inset {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 16px;
+  }
+  & .hz-goal-dialog form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  & .hz-goal-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  & .hz-goal-dialog h2 {
+    margin: 0;
+    font-size: 24px;
+  }
+  & .hz-goal-dialog p {
+    margin: 0;
+  }
+  & .hz-goal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-weight: 600;
+  }
+  & .hz-goal-field textarea,
+  & .hz-goal-field select {
+    padding: 12px 14px;
+    border: 1px solid var(--hz-line);
+    border-radius: 10px;
+    background: var(--hz-surface);
+    color: var(--hz-ink);
+    font: inherit;
+    font-weight: 400;
+  }
+  & .hz-goal-field textarea {
+    min-height: 96px;
+    font-size: 18px;
+    line-height: 1.4;
+    resize: vertical;
+  }
+  & .hz-goal-field select {
+    max-width: 280px;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  & .hz-goal-examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  & .hz-chip {
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--hz-line);
+    border-radius: 999px;
+    background: var(--hz-sunk);
+    color: var(--hz-ink);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
   /* The lead card: the one thing to decide today, edged in its employee's colour. */
   & .hz-lead {
     border: 1px solid var(--hz-mark);

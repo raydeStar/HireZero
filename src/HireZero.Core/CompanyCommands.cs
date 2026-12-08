@@ -84,6 +84,18 @@ public sealed partial class CompanyStore
                 return ApproveAsk(db, c);
             case "ask.decline":
                 return DeclineAsk(db, c);
+            case "goal.add":
+                return AddGoal(db, c);
+            case "goal.edit":
+                return EditGoal(db, c);
+            case "goal.move":
+                return MoveGoal(db, c);
+            case "goal.close":
+                return CloseGoal(db, c);
+            case "goal.reopen":
+                return ReopenGoal(db, c);
+            case "notification.read-all":
+                return ReadAllNotices(db);
             case "tracked.add":
                 return AddTrackedCommand(db, c);
             case "tracked.stop":

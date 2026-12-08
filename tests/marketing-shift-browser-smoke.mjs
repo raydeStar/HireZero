@@ -683,7 +683,7 @@ try {
     () => evaluate("!!document.querySelector('.hz-desk')"),
     "the desk again",
   );
-  await click("Overview");
+  await click("Results and requests");
   await until(
     () =>
       evaluate(

@@ -337,6 +337,10 @@ public sealed record CompanyContext(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     )]
         CompanyOwnerDirection[]? OwnerDirections = null,
+    // The owner's active goals, most important first (docs/adr/0207-ranked-goals.md).
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )] CompanyGoalBrief[]? Goals = null,
     [property: System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     )]

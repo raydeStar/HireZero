@@ -99,3 +99,128 @@
     padding: 16px;
   }
 }
+
+/* The bell's dropdown (docs/adr/0207): newest first, unread rows tinted with a dot, like most notification menus. */
+/* The top bar's blur makes it a stacking context of its own; raise it while the dropdown is open. */
+.co-workspace .fe-topbar:has(.co-notify) {
+  z-index: 60;
+}
+.co-workspace .co-notify-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.co-workspace .co-notify {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -8px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 92vw);
+  max-height: min(560px, 75vh);
+  border: 1px solid var(--fe-line);
+  border-radius: var(--fe-r-l);
+  background: var(--fe-surface);
+  box-shadow: var(--fe-shadow-lg);
+  overflow: hidden;
+}
+.co-workspace .co-notify-head,
+.co-workspace .co-notify-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.co-workspace .co-notify-head {
+  border-bottom: 1px solid var(--fe-line);
+}
+.co-workspace .co-notify-foot {
+  border-top: 1px solid var(--fe-line);
+}
+.co-workspace .co-notify-head h2 {
+  margin: 0;
+  font-size: var(--fe-t-l);
+}
+.co-workspace .co-notify-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--fe-accent);
+  font: inherit;
+  font-size: var(--fe-t-s);
+  font-weight: 600;
+  cursor: pointer;
+}
+.co-workspace .co-notify-link:disabled {
+  color: var(--fe-fg-3);
+  cursor: default;
+}
+.co-workspace .co-notify-note {
+  margin: 0;
+  padding: 16px;
+  color: var(--fe-fg-2);
+}
+.co-workspace .co-notify-list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.co-workspace .co-notify-item {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  align-items: start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--fe-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.co-workspace .co-notify-item:hover {
+  background: var(--fe-hover);
+}
+.co-workspace .co-notify-item.is-unread {
+  background: var(--fe-accent-soft);
+}
+.co-workspace .co-notify-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+}
+.co-workspace .co-notify-item.is-unread .co-notify-dot {
+  background: var(--fe-accent);
+}
+.co-workspace .co-notify-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.co-workspace .co-notify-text b {
+  font-weight: 500;
+}
+.co-workspace .co-notify-item.is-unread .co-notify-text b {
+  font-weight: 700;
+}
+.co-workspace .co-notify-text small {
+  overflow: hidden;
+  color: var(--fe-fg-2);
+  font-size: var(--fe-t-s);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.co-workspace .co-notify-text em {
+  color: var(--fe-fg-3);
+  font-size: var(--fe-t-xs);
+  font-style: normal;
+}

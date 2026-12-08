@@ -225,7 +225,7 @@ try {
   );
   // Home opens on the desk once work exists; the overview is one click away.
   const deskOverview =
-    "[...document.querySelectorAll('.hz-desk button')].find(b=>b.textContent.trim()==='Overview')";
+    "[...document.querySelectorAll('.hz-desk button')].find(b=>b.textContent.trim()==='Results and requests')";
   const homeOverview = async () => {
     await evaluate(queueClose);
     await evaluate(

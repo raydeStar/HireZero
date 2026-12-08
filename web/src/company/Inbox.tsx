@@ -1,6 +1,7 @@
 import { memberStorage as sessionStorage } from "../lib/api";
 import { useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, Check } from "lucide-react";
+import { ago } from "./time";
 import { api, company } from "../lib/api";
 import { command, reconcileCompanyOperation, UnconfirmedCompanyOperation, type Work } from "./api";
 import "./inbox.css";
@@ -33,7 +34,39 @@ type InboxData = {
   deliveries: Delivery[];
 };
 
-export function InboxButton({ version, open }: { version: number; open: () => void }) {
+// Where an alert leads. The full inbox and the bell's dropdown open alerts the same way.
+export type NoticeRoutes = {
+  refresh: () => Promise<void>;
+  onOpenWork: (work: Work) => void;
+  onSources: () => void;
+  onSchedule: (id: string) => void;
+  onMemory: (id: string) => void;
+  onPlan: (id: string) => void;
+  onSealedPlan: (id: string) => void;
+  onMeeting: (id: string) => void;
+};
+
+export async function openNotice(item: Notice, routes: NoticeRoutes) {
+  if (item.destination === "task" && item.targetId) {
+    const result = await api<{ task: Work }>(`/company/tasks/${encodeURIComponent(item.targetId)}`);
+    await routes.refresh();
+    routes.onOpenWork(result.task);
+  } else if (item.destination === "schedule" && item.targetId) routes.onSchedule(item.targetId);
+  else if (item.destination === "memory" && item.targetId) routes.onMemory(item.targetId);
+  else if (item.destination === "plan" && item.targetId) {
+    await routes.refresh();
+    routes.onPlan(item.targetId);
+  } else if (item.destination === "sealed-plan" && item.targetId) {
+    await routes.refresh();
+    routes.onSealedPlan(item.targetId);
+  } else if (item.destination === "meeting" && item.targetId) {
+    await routes.refresh();
+    routes.onMeeting(item.targetId);
+  } else if (item.destination === "business") routes.onSources();
+  else throw new Error("This alert’s destination is unavailable. Refresh the inbox and try again.");
+}
+
+export function InboxButton({ version, open, expanded }: { version: number; open: () => void; expanded?: boolean }) {
   const [unread, setUnread] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
@@ -63,7 +96,8 @@ export function InboxButton({ version, open }: { version: number; open: () => vo
     <button
       className="fe-icon-button co-inbox-toggle"
       onClick={open}
-      title="Inbox"
+      title="Notifications"
+      aria-expanded={expanded}
       aria-label={`Open inbox${unread === null ? ", count unavailable" : `, ${unread} unread`}`}
     >
       <Bell size={17} />
@@ -175,23 +209,7 @@ export function Inbox({
   async function open(item: Notice) {
     setError("");
     try {
-      if (item.destination === "task" && item.targetId) {
-        const result = await api<{ task: Work }>(`/company/tasks/${encodeURIComponent(item.targetId)}`);
-        await refresh();
-        onOpenWork(result.task);
-      } else if (item.destination === "schedule" && item.targetId) onSchedule(item.targetId);
-      else if (item.destination === "memory" && item.targetId) onMemory(item.targetId);
-      else if (item.destination === "plan" && item.targetId) {
-        await refresh();
-        onPlan(item.targetId);
-      } else if (item.destination === "sealed-plan" && item.targetId) {
-        await refresh();
-        onSealedPlan(item.targetId);
-      } else if (item.destination === "meeting" && item.targetId) {
-        await refresh();
-        onMeeting(item.targetId);
-      } else if (item.destination === "business") onSources();
-      else throw new Error("This alert’s destination is unavailable. Refresh the inbox and try again.");
+      await openNotice(item, { refresh, onOpenWork, onSources, onSchedule, onMemory, onPlan, onSealedPlan, onMeeting });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -453,5 +471,134 @@ export function Inbox({
         </>
       )}
     </section>
+  );
+}
+
+// The bell's dropdown (docs/adr/0207-ranked-goals.md): the latest alerts, newest first, unread ones marked. Opening an
+// alert marks it read and goes to its place; "Mark all as read" clears the count. The full inbox keeps older pages,
+// the unread filter and email settings.
+export function InboxMenu({ version, routes, onAll }: { version: number; routes: NoticeRoutes; onAll: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<InboxData["items"] | null>(null);
+  const [more, setMore] = useState<number | null>(null);
+  const [unread, setUnread] = useState(0);
+  const [error, setError] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const now = Date.now();
+
+  async function load(before?: number) {
+    const next = await api<InboxData>(`/company/notifications?unread=false${before ? `&before=${before}` : ""}`);
+    setItems((prior) => (before && prior ? [...prior, ...next.items] : next.items));
+    setMore(next.nextBefore);
+    setUnread(next.unread);
+    window.dispatchEvent(new CustomEvent("hirezero-inbox-count", { detail: next.unread }));
+  }
+  const reload = () => void load().catch((e) => setError((e as Error).message));
+
+  useEffect(() => {
+    if (!open) return;
+    setError("");
+    reload();
+    const timer = window.setInterval(reload, 15000);
+    const outside = (event: MouseEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  async function choose(item: Notice, read: boolean) {
+    setError("");
+    try {
+      if (!read) {
+        await command("notification.mark", { id: item.id, decision: "read" });
+        window.dispatchEvent(new Event("hirezero-inbox-changed"));
+      }
+      setOpen(false);
+      await openNotice(item, routes);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function readAll() {
+    setError("");
+    try {
+      await command("notification.read-all", {});
+      window.dispatchEvent(new Event("hirezero-inbox-changed"));
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="co-notify-anchor" ref={box}>
+      <InboxButton version={version} expanded={open} open={() => setOpen(!open)} />
+      {open && (
+        <div className="co-notify" role="dialog" aria-label="Notifications">
+          <header className="co-notify-head">
+            <h2>Notifications</h2>
+            <button className="co-notify-link" disabled={!unread} onClick={() => void readAll()}>
+              <Check size={14} aria-hidden="true" /> Mark all as read
+            </button>
+          </header>
+          {error && (
+            <p className="co-notify-note" role="alert">
+              {error}
+            </p>
+          )}
+          {!items ? (
+            <p className="co-notify-note" role="status">
+              Loading…
+            </p>
+          ) : !items.length ? (
+            <p className="co-notify-note">No notifications yet. Finished work and things that need you show up here.</p>
+          ) : (
+            <ol className="co-notify-list">
+              {items.map(({ notice: item, read }) => (
+                <li key={item.id}>
+                  <button
+                    className={"co-notify-item" + (read ? "" : " is-unread")}
+                    onClick={() => void choose(item, read)}
+                  >
+                    <span className="co-notify-dot" aria-label={read ? undefined : "Unread"} />
+                    <span className="co-notify-text">
+                      <b>{item.title}</b>
+                      {item.detail && <small>{item.detail}</small>}
+                      <em>
+                        {item.category === "completed" ? "Result ready" : "Needs you"} · {ago(item.at, now)}
+                      </em>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <footer className="co-notify-foot">
+            {more && (
+              <button className="co-notify-link" onClick={() => void load(more).catch((e) => setError(e.message))}>
+                Show older
+              </button>
+            )}
+            <button
+              className="co-notify-link co-notify-all"
+              onClick={() => {
+                setOpen(false);
+                onAll();
+              }}
+            >
+              Full inbox and email settings
+            </button>
+          </footer>
+        </div>
+      )}
+    </div>
   );
 }

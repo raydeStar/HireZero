@@ -13,8 +13,9 @@ import { PlanCard } from "./PlanCard";
 import { weekLabel } from "./StatCharts";
 import { leadEmployee } from "./TeamNote";
 import { AskCard } from "./AskCard";
+import { GoalsPanel } from "./Goals";
 import { useNow } from "./time";
-import { deskHeadline, employeeLabel, needVoice } from "./voice";
+import { deskFactsLine, deskHeadline, employeeLabel, needTopic, needVoice } from "./voice";
 import { deskGoal, homeActions, homeCards, noteLines, roleIdentity } from "../roles/company";
 
 function greeting(now: number) {
@@ -74,10 +75,11 @@ export function StreamDesk({
   onOpenConversation: (employeeId: string, threadId: string) => void;
   onOverview: () => void;
   onNewOutcome?: () => void;
-  onDashboard: () => void;
+  // Opens that employee's Stats page, where every chart of their numbers is.
+  onDashboard: (employeeId: string) => void;
 }) {
   const now = useNow(60_000);
-  const { canWork } = useMemberAccess();
+  const { canWork, canManage } = useMemberAccess();
   const d = snapshot.data;
   const active = d.employees.filter((e) => e.state === "active");
   const lead = leadEmployee(snapshot)!;
@@ -90,9 +92,6 @@ export function StreamDesk({
   const recipient = active.find((e) => e.id === who) ?? lead;
   const label = (e: Employee) => employeeLabel(e.name, e.roleTitle || roleName(d.roles, e.roleId));
   const waiting = needsError ? [] : needs;
-  const speakers = new Set(waiting.map((n) => n.employeeId ?? ""));
-  const only = speakers.size === 1 ? d.employees.find((e) => e.id === waiting[0]?.employeeId) : undefined;
-  const quiet = active.filter((e) => !speakers.has(e.id));
   const plans = d.sealedPlans ?? [];
   const running = d.tasks.filter((t) => (workGroups.progress as readonly string[]).includes(workState(snapshot, t)));
   const queued = d.tasks.filter(
@@ -105,22 +104,24 @@ export function StreamDesk({
   const numbersOf = business && d.employees.find((e) => e.id === business.employeeId);
   const headline = business?.numbers[0];
 
-  // The numbers lead once there are any. A company that has never recorded a week is greeted with what waits.
+  // Today in one line (docs/adr/0206-today-in-one-line.md): how much waits and what comes first, then the facts
+  // under it. Whether the numbers are up to date is said in the numbers panel, next to the way to add them.
   const needsLine = needsError
     ? "I couldn't check what needs you."
     : needsLoading && !waiting.length
       ? "Checking what needs you…"
-      : deskHeadline(waiting.length, only ? label(only).lead : undefined);
-  const numbersLine = !business?.recordedAt
-    ? undefined
-    : business.quiet
-      ? `Your numbers went quiet on ${dayLabel(business.recordedAt)}.`
-      : headline?.latest
-        ? `${headline.name}: ${headline.latest.value.toLocaleString()} in the week of ${weekLabel(headline.latest.week)}` +
-          (headline.previous !== undefined && headline.previous !== headline.latest.value
-            ? `, ${headline.latest.value > headline.previous ? "up" : "down"} ${Math.abs(headline.latest.value - headline.previous).toLocaleString()}.`
-            : ".")
-        : undefined;
+      : deskHeadline(waiting.length, queue.lead ? needTopic(queue.lead) : undefined);
+  const factsLine = deskFactsLine({
+    working: active.filter((e) => running.some((t) => t.employeeId === e.id)).map((e) => label(e).lead),
+    queued: queued.length,
+    number: headline?.latest && {
+      name: headline.name,
+      value: headline.latest.value,
+      week: weekLabel(headline.latest.week),
+      change:
+        headline.previous !== undefined && !business?.quiet ? headline.latest.value - headline.previous : undefined,
+    },
+  });
 
   function talkTo(employee: Employee, body?: string) {
     const thread = deskThread(snapshot, employee);
@@ -337,9 +338,8 @@ export function StreamDesk({
           {new Date(now).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         </p>
         <h2 className="hz-display">
-          {greeting(now)}. {needsError ? needsLine : (numbersLine ?? needsLine)}
+          {greeting(now)}. {needsLine}
         </h2>
-        {numbersLine && !needsError && <p className="hz-muted">{needsLine}</p>}
         {needsError ? (
           <p className="hz-muted" role="status">
             {needsError} Your saved work is kept.{" "}
@@ -350,24 +350,33 @@ export function StreamDesk({
             )}
           </p>
         ) : (
-          !!waiting.length &&
-          !!quiet.length &&
-          !numbersLine && (
-            <p className="hz-muted">
-              {quiet.map((e) => label(e).lead).join(" and ")} {quiet.length === 1 ? "has" : "have"} nothing waiting.
-            </p>
-          )
+          <p className="hz-muted hz-desk-facts">{factsLine}</p>
         )}
       </div>
+
+      <GoalsPanel
+        snapshot={snapshot}
+        canManage={canManage && !!onNewOutcome}
+        busy={busy}
+        run={run}
+        suggestion={(() => {
+          const text = numbersOf ? deskGoal(snapshot, numbersOf.id) : deskGoal(snapshot, lead.id);
+          return text ? { who: label(numbersOf || lead).lead, text } : undefined;
+        })()}
+        onNew={() => onNewOutcome?.()}
+      />
 
       {business && numbersOf && (
         <DeskBusinessPanel
           business={business}
+          readings={(d.readings ?? []).filter((r) => r.employeeId === numbersOf.id)}
           who={label(numbersOf).lead}
           hue={roleIdentity(numbersOf.roleId)?.hue}
-          goal={deskGoal(snapshot, numbersOf.id)}
-          onNumbers={onDashboard}
-          onGoal={onOverview}
+          now={now}
+          canWork={canWork}
+          busy={busy}
+          run={run}
+          onCharts={() => onDashboard(numbersOf.id)}
         />
       )}
 
@@ -527,12 +536,12 @@ export function StreamDesk({
           <Action key={roleId} {...cardProps} />
         ))}
         {onNewOutcome && (
-          <button className="hz-button" onClick={onNewOutcome} title="Start a new goal with its own plan">
-            <Plus size={16} aria-hidden="true" /> New outcome
+          <button className="hz-button" onClick={onNewOutcome} title="Add a goal for your team to aim at">
+            <Plus size={16} aria-hidden="true" /> New goal
           </button>
         )}
-        <button className="hz-button" onClick={onOverview} title="Results, goal ladder and team">
-          <LayoutDashboard size={16} aria-hidden="true" /> Overview
+        <button className="hz-button" onClick={onOverview} title="Everything your team made, and requests still open">
+          <LayoutDashboard size={16} aria-hidden="true" /> Results and requests
         </button>
       </div>
 

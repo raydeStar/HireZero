@@ -265,7 +265,9 @@ try {
     () => evaluate("location.search.includes('view=employee')"),
     "Result opens its employee conversation",
   );
-  await evaluate("document.querySelector('.co-inbox-toggle').click()");
+  await evaluate(
+    "(async()=>{document.querySelector('.co-inbox-toggle').click();for(let i=0;i<100&&!document.querySelector('.co-notify-all');i++)await new Promise(r=>setTimeout(r,20));document.querySelector('.co-notify-all').click()})()",
+  );
   await waitText("Your workspace inbox");
   await event();
   await until(
@@ -329,7 +331,9 @@ try {
   );
   const snapshot = () => fetch(url + "/api/company").then((r) => r.json());
   const openInbox = async () => {
-    await evaluate("document.querySelector('.co-inbox-toggle').click()");
+    await evaluate(
+      "(async()=>{document.querySelector('.co-inbox-toggle').click();for(let i=0;i<100&&!document.querySelector('.co-notify-all');i++)await new Promise(r=>setTimeout(r,20));document.querySelector('.co-notify-all').click()})()",
+    );
     await until(
       () =>
         evaluate(

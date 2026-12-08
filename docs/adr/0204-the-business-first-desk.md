@@ -1,7 +1,8 @@
 # 0204. The business-first desk
 
 Status: Accepted 2026-12-07, when the owner said "build it" to the front page drawn on the design board after a week
-of using the stream desk.
+of using the stream desk. Its headline and quiet-numbers button are changed by
+[ADR 0206](0206-today-in-one-line.md); the goal moves to its own ranked list in [ADR 0207](0207-ranked-goals.md).
 Changes the order and the look of the desk in [ADR 0199](0199-the-stream-desk-and-item-reader.md); its one column,
 its first-person wording, its "a button on the desk only opens" rule and its reader stand. Supersedes that ADR's
 "surfaces told apart by tone and spacing, not borders; 16px text" for the desk page only.

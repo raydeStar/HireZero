@@ -128,9 +128,91 @@ export function employeeLabel(name: string, role: string): { lead: string; also?
   return !role ? { lead: name } : same || !name.trim() ? { lead: role } : { lead: role, also: name };
 }
 
-// "Marketing has 3 things for you." The role leads when everything waiting is one employee's.
-export function deskHeadline(count: number, who?: string) {
-  if (!count) return "Nothing is waiting on you.";
-  const things = count === 1 ? "1 thing" : `${count} things`;
-  return who ? `${who} has ${things} for you.` : `Your team has ${things} for you.`;
+const unquote = (text: string) => text.trim().replace(/[.?!]+$/, "");
+
+// The waiting item as a short noun phrase, for the desk's one-line headline ("…, starting with the changes to company
+// facts."). Names come from the saved title, as in needVoice.
+export function needTopic(need: VoiceNeed): string {
+  const what = unquote(subject(need.title));
+  switch (need.kind) {
+    case "schedule":
+      return `the recurring work "${unquote(need.title.replace(/^Recurring work: /, ""))}"`;
+    case "knowledge": {
+      const changes = what.match(/^review proposed changes to (.+)$/);
+      if (changes) return `the changes to ${changes[1]}`;
+      const approve = what.match(/^approve (.+)$/);
+      return approve ? `the draft of ${approve[1]}` : what;
+    }
+    case "completion":
+      return `closing out ${lower(what)}`;
+    case "review":
+      return /^\d+ drafts/.test(need.detail) ? `picking a draft of ${lower(what)}` : `reading ${lower(what)}`;
+    case "authorization": {
+      if (/expired/i.test(need.detail)) return "an approval that expired";
+      return `approving ${lower(what.replace(/^authorize /, ""))}`;
+    }
+    case "handoff":
+      return `approving ${lower(what)}`;
+    case "revision":
+      return `the revision of ${lower(what)}`;
+    case "execution":
+      return /unknown/i.test(need.detail)
+        ? `checking the run of ${lower(what)}`
+        : `approving the run of ${lower(what)}`;
+    case "publication":
+      return `publishing ${lower(what)}`;
+    case "unknown":
+      return `checking what happened to ${lower(what)}`;
+    case "connection":
+      return `connecting ${unquote(need.title.replace(/^Connect /, "").replace(/ · asked by .+$/, ""))}`;
+    case "onboarding":
+      return "finishing onboarding";
+    // "May I make the site easier to find?" → "a request to make the site easier to find".
+    case "ask": {
+      const may = what.match(/^(?:may|can|shall|could) I (.+)$/i);
+      return may ? `a request to ${may[1]}` : `a request: ${what}`;
+    }
+    case "plan":
+    case "sealed-plan":
+      return `the plan "${what}"`;
+    case "memory":
+      return "a note for the company's memory";
+    case "business-freshness":
+      return "checking your business brief";
+    case "meeting":
+      return `the meeting "${what}"`;
+    default:
+      return what;
+  }
+}
+
+// The desk's headline: how much waits and which item comes first. "6 things wait on you, starting with the changes
+// to company facts."
+export function deskHeadline(count: number, topic?: string) {
+  if (!count) return "Nothing waits on you.";
+  if (!topic) return count === 1 ? "One thing waits on you." : `${count} things wait on you.`;
+  return count === 1 ? `One thing waits on you: ${topic}.` : `${count} things wait on you, starting with ${topic}.`;
+}
+
+// The facts under the headline: who is working, how much is queued, and the last count of the lead number.
+export function deskFactsLine(facts: {
+  working: string[];
+  queued: number;
+  number?: { name: string; value: number; week: string; change?: number };
+}) {
+  const and = (names: string[]) =>
+    names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const parts = [
+    facts.working.length
+      ? `${and(facts.working)} ${facts.working.length === 1 ? "is" : "are"} working now`
+      : "Nobody is working right now",
+  ];
+  if (facts.queued) parts.push(facts.queued === 1 ? "1 task queued" : `${facts.queued} tasks queued`);
+  const n = facts.number;
+  if (n)
+    parts.push(
+      `${n.name}: ${n.value.toLocaleString()} in the week of ${n.week}` +
+        (n.change ? `, ${n.change > 0 ? "up" : "down"} ${Math.abs(n.change).toLocaleString()}` : ""),
+    );
+  return parts.join(" · ");
 }

@@ -11,7 +11,8 @@ import { approvedBusinessProfile, businessSetup, homeCards } from "../roles/comp
 import { FirstAssignment } from "./FirstAssignment";
 import { useMemberAccess } from "./MemberAccess";
 import { WorkContext } from "./WorkContext";
-import { GoalStart } from "./GoalStart";
+import { GoalStart, goalStartTask, goalStartUnfinished } from "./GoalStart";
+import { currentGoalWork } from "./goalFlow";
 import { optionalDraftReview, readyDraft, shiftRound } from "./readyDrafts";
 import { isDraftDayLabel } from "./draftCopySections";
 import { OutcomeBox, TeamNote } from "./TeamNote";
@@ -115,6 +116,12 @@ export function Home({
     ["Done", count(workGroups.done), false],
   ] as const;
   const status = (e: Employee) => teamStatus(snapshot, needs, e, canWork);
+  // With a desk, this page is Results and requests (docs/adr/0207-ranked-goals.md): the archive of what the team made
+  // and what is still open, under the employee's note. Goals are on the desk, and a new goal opens as a dialog.
+  const archive = !!onDesk;
+  // A one-off draft saved but not finished keeps its "Continue my work" here; an idle "What's next?" does not.
+  const savedGoal = archive ? currentGoalWork(d.tasks, goalStartTask()) : undefined;
+  const continuing = !!savedGoal && !["completed", "canceled", "cancelled", "superseded"].includes(savedGoal.state);
   const [allResults, setAllResults] = useState(false);
   const [resultSearch, setResultSearch] = useState("");
   const [allRequests, setAllRequests] = useState(false);
@@ -237,10 +244,20 @@ export function Home({
     <div className="co-home">
       <header className="co-home-hello">
         <p className="co-home-date">
-          {new Date(now).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+          {archive
+            ? "Results and requests"
+            : new Date(now).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         </p>
         <div className="co-home-hello-row">
-          <h2>{hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}</h2>
+          <h2>
+            {archive
+              ? "Everything your team made"
+              : hour < 12
+                ? "Good morning"
+                : hour < 18
+                  ? "Good afternoon"
+                  : "Good evening"}
+          </h2>
           {onDesk && (
             <button className="co-primary" onClick={onDesk}>
               <MessageSquareText size={15} aria-hidden="true" /> Back to the desk
@@ -254,6 +271,12 @@ export function Home({
             private draft you can use.
           </p>
         )}
+        {archive && (
+          <p className="co-home-intro">
+            Find any result your team delivered, pick up a request that is still open, and see what the work has cost.
+            Your goals and everything waiting on you are on the desk.
+          </p>
+        )}
         {d.employees.length > 0 && (
           <>
             <TeamNote
@@ -263,7 +286,7 @@ export function Home({
               onOpenWork={onOpenWork}
               onOpenNeed={onOpenNeed}
             />
-            {goalStart && work.length > 0 && (
+            {goalStart && work.length > 0 && !archive && (
               <div ref={outcome}>
                 <OutcomeBox
                   onSubmit={(text) => setNextGoal((prior) => ({ text, request: (prior?.request ?? 0) + 1 }))}
@@ -371,7 +394,7 @@ export function Home({
           </ul>
         </section>
       )}
-      {goalStart && (
+      {goalStart && (!archive || goalStartUnfinished() || continuing) && (
         <GoalStart
           snapshot={snapshot}
           refresh={refresh}

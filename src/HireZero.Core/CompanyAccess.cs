@@ -122,7 +122,8 @@ public static class CompanyAccess
 
     // A viewer can mark their own inbox alerts, describe themselves or leave their free team. Work changes need an approver or owner.
     public static string Required(string action) =>
-        action is "notification.mark" or "member.leave" or "member.about" ? CompanyRoles.Viewer
+        action is "notification.mark" or "notification.read-all" or "member.leave" or "member.about"
+            ? CompanyRoles.Viewer
         : OwnerOnly.Contains(action) ? CompanyRoles.Owner
         : CompanyRoles.Approver;
 

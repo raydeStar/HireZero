@@ -292,6 +292,16 @@ export type Ask = {
   version: number;
   tasks?: string[];
 };
+// The owner's goals (docs/adr/0207): active ones are ranked 1, 2, 3; every employee aims at the highest it can serve.
+export type Goal = {
+  id: string;
+  text: string;
+  rank: number;
+  createdAt: string;
+  state: "active" | "done" | "dropped";
+  closedAt?: string | null;
+  version: number;
+};
 // A number a Stats page tracks beyond the role's own (docs/adr/0202): counted by the owner, or a site-analytics count
 // the weekly form fills in. Values still arrive as saved weekly readings.
 export type TrackedSource = "owner" | "site:visitors" | "site:page-views" | "site:sign-ups" | "site:new-accounts";
@@ -489,6 +499,7 @@ export type Snapshot = {
     chartDefaults?: Record<string, Chart[]>;
     statsProposals?: StatsProposal[];
     asks?: Ask[];
+    goals?: Goal[];
     trackedNumbers?: TrackedNumber[];
     // When each task's first and latest events happened, by task id.
     taskTimes?: Record<string, { started: string; updated: string }>;

@@ -645,6 +645,26 @@ export function goalStartUnfinished() {
   }
 }
 
+// A one-off draft request the owner began and has not sent, or one mid-run: the New goal dialog reopens on it.
+export function goalStartDraft() {
+  try {
+    const stored = JSON.parse(memberStorage.getItem(goalStartKey()) || "null");
+    return !!(stored?.pending || stored?.flow || (!stored?.taskId && String(stored?.goal ?? "").trim()));
+  } catch {
+    return false;
+  }
+}
+
+// The request a one-off draft saved, when there is one, so the results page can offer to continue it.
+export function goalStartTask(): string | undefined {
+  try {
+    const stored = JSON.parse(memberStorage.getItem(goalStartKey()) || "null");
+    return typeof stored?.taskId === "string" ? stored.taskId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // Work the owner started: not a conversation turn, an onboarding context draft, or something cancelled. A first-time
 // company whose only task is a cancelled setup helper still leads with the goal form (2026-11-06).
 export const startedWork = (task: Work) =>

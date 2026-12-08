@@ -69,7 +69,8 @@ import { BusinessBrief } from "./BusinessBrief";
 import { Documents } from "./Documents";
 import { Memory } from "./Memory";
 import { Schedules } from "./Schedules";
-import { Inbox, InboxButton } from "./Inbox";
+import { Inbox, InboxMenu, type NoticeRoutes } from "./Inbox";
+import { NewGoalModal } from "./Goals";
 import { HireOnboarding } from "./HireOnboarding";
 import { Integrations } from "./Integrations";
 import { Today } from "./Today";
@@ -393,6 +394,8 @@ function CompanyWorkspaceContent({
   const [sheet, setSheet] = useState(false);
   const queueToggle = useRef<HTMLButtonElement>(null);
   const [outcomeRequest, setOutcomeRequest] = useState(0);
+  // New goal opens as a dialog over whatever page the owner is on (docs/adr/0207-ranked-goals.md).
+  const [newGoal, setNewGoal] = useState(false);
   // Home opens on the lead employee's conversation (the desk) once work has begun; the overview is one click away.
   // The view is chosen on arrival, never while the owner is on Home: a goal started from the overview creates its
   // task partway through, and its form must not be swapped out mid-run.
@@ -990,9 +993,7 @@ function CompanyWorkspaceContent({
         canManage
           ? () => {
               setSheet(false);
-              showHomeView("overview");
-              setTab("home");
-              setOutcomeRequest((n) => n + 1);
+              setNewGoal(true);
             }
           : undefined
       }
@@ -1066,6 +1067,33 @@ function CompanyWorkspaceContent({
     ["plans", "Plans", ClipboardList],
     ["meetings", "Meetings", MessagesSquare],
   ] as const;
+  // Where an alert leads, for the full inbox and the bell's dropdown alike.
+  const noticeRoutes: NoticeRoutes = {
+    refresh,
+    onOpenWork: openWork,
+    onSources: () => openHub("business"),
+    onSchedule: (id) =>
+      navigate({ ...routeRef.current, tab: "departments", section: "schedules", noticeTarget: id, work: "" }),
+    onMemory: (id) => navigate({ ...routeRef.current, tab: "departments", section: "memory", memoryId: id, work: "" }),
+    onPlan: (id) => navigate({ tab: "plans", selected: "", thread: "", planId: id }),
+    onSealedPlan: (id) => {
+      const plan = snapshot.data.sealedPlans?.find((item) => item.id === id);
+      if (!plan) setTab("home");
+      else
+        openNeed({
+          kind: "sealed-plan",
+          title: plan.title,
+          detail: "",
+          employeeId: plan.employeeId,
+          threadId: plan.threadId,
+          targetId: plan.id,
+          key: "sealed-plan:" + plan.id,
+          priority: "normal",
+        });
+    },
+    onMeeting: (id) => navigate({ tab: "meetings", selected: "", thread: "", meetingId: id }),
+  };
+
   return (
     <div className={"fe-app dev-app co-app co-workspace hz-stream" + (compactTeam ? " co-team-compact" : "")}>
       <aside className="fe-rail co-navigation" aria-label="Navigation">
@@ -1468,7 +1496,7 @@ function CompanyWorkspaceContent({
             <span className="co-tools-button-text">Search</span>
             <kbd className="co-tools-button-text">Ctrl K</kbd>
           </button>
-          <InboxButton version={d.cursor ?? 0} open={() => openHub("inbox")} />
+          <InboxMenu version={d.cursor ?? 0} routes={noticeRoutes} onAll={() => openHub("inbox")} />
           {onSignOut && (
             <button
               className="fe-icon-button co-signout"
@@ -1559,15 +1587,12 @@ function CompanyWorkspaceContent({
               onOpenNeed={openNeed}
               onOpenConversation={openConversation}
               onOverview={() => showHomeView("overview")}
-              onNewOutcome={
-                canManage
-                  ? () => {
-                      showHomeView("overview");
-                      setOutcomeRequest((n) => n + 1);
-                    }
-                  : undefined
-              }
-              onDashboard={() => setTab("dashboard")}
+              onNewOutcome={canManage ? () => setNewGoal(true) : undefined}
+              onDashboard={(employeeId) => {
+                const owner = snapshot.data.employees.find((e) => e.id === employeeId);
+                if (owner) employeeDestination(owner, "dashboard");
+                else setTab("dashboard");
+              }}
             />
           )}
           {onboard && Onboard && (
@@ -1791,37 +1816,7 @@ function CompanyWorkspaceContent({
           {tab === "departments" && section === "today" && (
             <Today snapshot={snapshot} open version={d.cursor ?? 0} busy={busy} run={run} onOpenNeed={openNeed} />
           )}
-          {tab === "departments" && section === "inbox" && (
-            <Inbox
-              role={memberRole}
-              refresh={refresh}
-              onOpenWork={openWork}
-              onSources={() => openHub("business")}
-              onSchedule={(id) =>
-                navigate({ ...routeRef.current, tab: "departments", section: "schedules", noticeTarget: id, work: "" })
-              }
-              onMemory={(id) =>
-                navigate({ ...routeRef.current, tab: "departments", section: "memory", memoryId: id, work: "" })
-              }
-              onPlan={(id) => navigate({ tab: "plans", selected: "", thread: "", planId: id })}
-              onSealedPlan={(id) => {
-                const plan = snapshot.data.sealedPlans?.find((item) => item.id === id);
-                if (!plan) setTab("home");
-                else
-                  openNeed({
-                    kind: "sealed-plan",
-                    title: plan.title,
-                    detail: "",
-                    employeeId: plan.employeeId,
-                    threadId: plan.threadId,
-                    targetId: plan.id,
-                    key: "sealed-plan:" + plan.id,
-                    priority: "normal",
-                  });
-              }}
-              onMeeting={(id) => navigate({ tab: "meetings", selected: "", thread: "", meetingId: id })}
-            />
-          )}
+          {tab === "departments" && section === "inbox" && <Inbox role={memberRole} {...noticeRoutes} />}
           {tab === "departments" && section === "business" && (
             <BusinessBrief
               snapshot={snapshot}
@@ -2582,6 +2577,25 @@ function CompanyWorkspaceContent({
         <Modal label="Work queue" className="co-queue-drawer" onClose={() => setSheet(false)}>
           {cockpit}
         </Modal>
+      )}
+      {newGoal && snapshot && (
+        <NewGoalModal
+          snapshot={snapshot}
+          busy={busy}
+          run={run}
+          onClose={() => setNewGoal(false)}
+          refresh={refresh}
+          openWork={(task) => openWork(task, "work")}
+          onBusiness={() => {
+            setNewGoal(false);
+            openHub("business");
+          }}
+          onResumeHire={(employee) => {
+            setNewGoal(false);
+            setResumeHire(employee.id);
+            setTab("employees");
+          }}
+        />
       )}
     </div>
   );

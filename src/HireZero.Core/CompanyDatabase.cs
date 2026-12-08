@@ -73,6 +73,7 @@ public sealed partial class CompanyStore
         [typeof(CompanyStatsProposal)] = "co_stats_proposals",
         [typeof(CompanyTrackedNumber)] = "co_tracked_numbers",
         [typeof(CompanyAsk)] = "co_asks",
+        [typeof(CompanyGoal)] = "co_goals",
         [typeof(CompanySealedPlan)] = "co_sealed_plans",
         [typeof(CompanyTaskCostReview)] = "co_task_cost_reviews",
         [typeof(CompanyUsagePolicy)] = "co_usage_policy",
@@ -190,6 +191,8 @@ public sealed partial class CompanyStore
                     TrackedNumberSchema,
                     // Work an employee offers, with its steps (docs/adr/0205).
                     AskSchema,
+                    // The owner's ranked goals (docs/adr/0207).
+                    GoalSchema,
                 ];
                 try
                 {
@@ -273,6 +276,7 @@ public sealed partial class CompanyStore
                         or "co_stats_proposals"
                         or "co_tracked_numbers"
                         or "co_asks"
+                        or "co_goals"
                     )
             )
         )
@@ -587,6 +591,7 @@ public sealed partial class CompanyStore
                     statsProposals = All<CompanyStatsProposal>(db),
                     // Work employees offered on their own, with their steps (docs/adr/0205).
                     asks = All<CompanyAsk>(db),
+                    goals = All<CompanyGoal>(db).OrderBy(g => g.State != "active").ThenBy(g => g.Rank).ToArray(),
                     // Numbers each Stats page tracks (docs/adr/0202).
                     trackedNumbers = All<CompanyTrackedNumber>(db).Where(t => t.State == "tracked"),
                     sealedPlans = All<CompanySealedPlan>(db),

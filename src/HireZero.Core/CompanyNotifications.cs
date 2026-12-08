@@ -197,6 +197,20 @@ public sealed partial class CompanyStore
         return new { notice.Id, Read = command.Decision == "read" };
     }
 
+    // notification.read-all: every alert this member has not read is marked read, for them only.
+    private object ReadAllNotices(StoreConnection db)
+    {
+        var subject = CurrentActor.Value!.Subject;
+        Sql(
+            db,
+            "INSERT INTO co_notice_reads(company_id,notice_id,subject,read_at) SELECT n.company_id,n.id,$1,$2 FROM co_notices n WHERE n.company_id=$0 AND NOT EXISTS(SELECT 1 FROM co_notice_reads r WHERE r.company_id=n.company_id AND r.notice_id=n.id AND r.subject=$1)",
+            CompanyId,
+            subject,
+            Clock().ToString("O")
+        );
+        return new { Read = true };
+    }
+
     private object ConfigureNotices(StoreConnection db, CompanyCommand command)
     {
         var subject = CurrentActor.Value!.Subject;
