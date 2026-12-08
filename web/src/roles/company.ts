@@ -67,6 +67,9 @@ export type CompanyRoleUi = {
   homeAction?: ComponentType<HomeCardProps>;
   // Lines in the employee's note (Home and the desk), in their own words: <li className="co-team-note-line">.
   noteLine?: ComponentType<{ snapshot: Snapshot; employee: Snapshot["data"]["employees"][number] }>;
+  // The goal this role works toward, in the owner's approved words, for the desk's numbers panel
+  // (docs/adr/0204-the-business-first-desk.md). Shown with homeCard.
+  deskGoal?: (snapshot: Snapshot, employee: Snapshot["data"]["employees"][number]) => string | undefined;
   // What the employee says in the chat when the owner approves a draft of one of these skills (docs/adr/0185), in
   // place of the general "I'll treat it as final". Shown with homeLead.
   approvedSay?: Record<string, ComponentType<{ snapshot: Snapshot; employee: Snapshot["data"]["employees"][number] }>>;
@@ -172,6 +175,13 @@ export function homeCards(
     const Card = role.uiSlots?.includes(slot) ? (slot === "home-lead" ? ui?.homeLead : ui?.homeCard) : undefined;
     return Card ? [{ roleId: role.id, Card }] : [];
   });
+}
+
+// The goal an employee's role works toward, for roles with a Home card ("home-card" slot).
+export function deskGoal(snapshot: Snapshot, employeeId: string): string | undefined {
+  const employee = snapshot.data.employees.find((e) => e.id === employeeId);
+  const role = snapshot.data.roles.find((r) => r.id === employee?.roleId);
+  return employee && role?.uiSlots?.includes("home-card") ? byRole[role.id]?.deskGoal?.(snapshot, employee) : undefined;
 }
 
 // Each role's desk header control, for roles that lead Home ("home-lead" slot).

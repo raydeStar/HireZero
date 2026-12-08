@@ -1,5 +1,6 @@
 // What the desk reads from a snapshot (docs/adr/0199-the-stream-desk-and-item-reader.md): the conversation it opens for
-// an employee, whether there is enough work for a desk at all, the weekly numbers and what finished in the last day.
+// an employee, whether there is enough work for a desk at all, and what finished in the last day. The weekly numbers
+// it leads with are in deskBusiness.ts.
 // Pure functions; no browser.
 import type { Employee, SealedPlan, Snapshot, Work } from "./api";
 import { workTitle } from "./Cockpit";
@@ -30,27 +31,6 @@ export function deskReady(snapshot: Snapshot) {
     !!deskThread(snapshot, lead) &&
     (snapshot.data.tasks.some(startedWork) || !!snapshot.data.sealedPlans?.length)
   );
-}
-
-// The latest weekly number per measure across the team, with the week before for comparison.
-export function scorecard(snapshot: Snapshot) {
-  const live = new Set(snapshot.data.employees.filter((e) => e.state !== "retired").map((e) => e.id));
-  const byMeasure = new Map<string, { name: string; week: string; value: number; previous?: number }>();
-  const readings = (snapshot.data.readings ?? [])
-    .filter((reading) => live.has(reading.employeeId))
-    .sort((a, b) => a.week.localeCompare(b.week));
-  for (const reading of readings)
-    for (const item of reading.values) {
-      const key = item.name.toLowerCase();
-      const known = byMeasure.get(key);
-      byMeasure.set(key, {
-        name: item.name,
-        week: reading.week,
-        value: item.value,
-        previous: known && known.week !== reading.week ? known.value : known?.previous,
-      });
-    }
-  return [...byMeasure.values()];
 }
 
 // What finished or was decided in the last day: results and decisions, not the queue again.

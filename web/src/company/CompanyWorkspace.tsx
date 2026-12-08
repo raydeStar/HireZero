@@ -431,7 +431,13 @@ function CompanyWorkspaceContent({
     setHomeView(view);
     if (view === "chat") setDeskLatched(true);
   }
-  const { needs, error: needsError, loading: needsLoading, retry: retryNeeds } = useNeeds(snapshot?.data.cursor ?? 0);
+  const {
+    needs,
+    snoozed,
+    error: needsError,
+    loading: needsLoading,
+    retry: retryNeeds,
+  } = useNeeds(snapshot?.data.cursor ?? 0);
   // Theme: System follows the operating system, and changes with it (UX round 3).
   const [theme, setTheme] = useState<ThemeChoice>(() => preference<ThemeChoice>("theme", "system"));
   useEffect(() => {
@@ -1530,6 +1536,7 @@ function CompanyWorkspaceContent({
               snapshot={snapshot}
               events={events}
               needs={needs}
+              snoozed={snoozed}
               needsError={needsError}
               needsLoading={needsLoading}
               onRetryNeeds={retryNeeds}

@@ -5,6 +5,7 @@ import { EmployeeBrief, marketingFields } from "./EmployeeBrief";
 import { marketingBusinessSetup, marketingRecommendation } from "./businessSetup";
 import { starterPlanChecks } from "./draftChecks";
 import { ladderChecks } from "./ladder";
+import { ladderGoal } from "./deskGoal";
 import {
   MarketingHome,
   MarketingLadderApproved,
@@ -25,6 +26,7 @@ export const companyUi: CompanyRoleUi = {
   homeLead: MarketingLead,
   homeAction: MarketingShiftAction,
   noteLine: MarketingNoteLine,
+  deskGoal: ladderGoal,
   approvedSay: { "marketing-goal-ladder": MarketingLadderApproved },
   businessSetup: marketingBusinessSetup,
   recommendation: marketingRecommendation,

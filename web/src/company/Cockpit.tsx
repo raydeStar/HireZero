@@ -35,6 +35,8 @@ export type Need = {
   threadId?: string | null;
   key: string;
   priority: string;
+  // The version of the owner's priority or snooze for this item, to save a new one against (owner.mark).
+  markVersion?: number;
 };
 
 export const workGroups = {
@@ -70,16 +72,19 @@ export function workState(snapshot: Snapshot, task: Work) {
 
 export function useNeeds(version: number) {
   const [needs, setNeeds] = useState<Need[]>([]);
+  // Items the owner hid until a later day (owner.mark); they are counted, not listed.
+  const [snoozed, setSnoozed] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
     setLoading(true);
-    api<{ needsYou: Need[] }>("/company/today")
+    api<{ needsYou: Need[]; snoozed?: number }>("/company/today")
       .then((today) => {
         if (!current) return;
         setNeeds(today.needsYou);
+        setSnoozed(today.snoozed ?? 0);
         setError("");
       })
       .catch(() => current && setError("Couldn’t update items needing attention."))
@@ -88,7 +93,7 @@ export function useNeeds(version: number) {
       current = false;
     };
   }, [version, attempt]);
-  return { needs, error, loading, retry: () => setAttempt((value) => value + 1) };
+  return { needs, snoozed, error, loading, retry: () => setAttempt((value) => value + 1) };
 }
 
 export function workRequestLine(task: Work) {
