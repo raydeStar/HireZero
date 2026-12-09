@@ -1,5 +1,11 @@
 # HireZero
 
+**[Try a private marketing draft · Google sign-in](https://app.hirezero.app)** · **[Build your own workspace on Windows](#build-and-run)**
+
+![An owner reviewing a fictional marketing revision beside the unchecked authorization for one job](docs/images/approval-review.png)
+
+*Source build, disposable local workspace. The owner asked Marketing to revise a volunteer invitation. The original draft and the requested change are visible together. Running the revision requires the owner’s authorization.*
+
 ## At a glance
 
 - **What it does:** runs a company of AI employees (Developer, Marketing, Support, CEO) where every push, send, publish or spend waits for the owner's approval of the exact version reviewed.
@@ -73,10 +79,11 @@ runs at [rush.hirezero.app](https://rush.hirezero.app).
 npm ci --prefix web --ignore-scripts
 npm run build --prefix web
 dotnet build HireZero.slnx
-./tools/Start-CompanyLocal.ps1 -DataRoot <new absolute directory>
+$companyData = Join-Path $env:LOCALAPPDATA 'HireZero-FirstCompany'
+./tools/Start-CompanyLocal.ps1 -DataRoot $companyData
 ```
 
-Open <http://127.0.0.1:5065/>. The company workspace is the only startup profile: it needs explicit local owner mode
+Open <http://127.0.0.1:5065/> to see the company workspace. Use a new data directory for your first company. The company workspace is the only startup profile: it needs explicit local owner mode
 and a data root, and refuses an existing legacy database. While `HIREZERO_EXECUTION_HOLD=1` is set it refuses to
 start, so nothing resumes until you clear the hold. Stop it with Ctrl+C.
 
@@ -245,3 +252,5 @@ Publication history and the original secret-scan review are in [docs/history](do
 ## License
 
 MIT. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+[From Emberworks](https://github.com/raydeStar)
