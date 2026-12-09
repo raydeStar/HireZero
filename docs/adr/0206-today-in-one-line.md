@@ -3,7 +3,7 @@
 Status: Accepted 2026-12-07, when the owner said the business-first headline ("Your numbers went quiet on Oct 31.")
 needed to be much better, picked "Today in one line" from three drafts, and said the "Update the numbers" button
 made no sense to them. Changes the headline and the quiet-numbers button of
-[ADR 0204](0204-the-business-first-desk.md); the rest of that ADR stands.
+[ADR 0204](0204-the-business-first-desk.md); the rest of that ADR stands. What the headline counts is changed by [ADR 0208](0208-the-desk-counts-decisions.md).
 
 ## Context
 
@@ -14,10 +14,10 @@ Dashboard, which neither explains the gap nor records a week, so pressing it see
 
 ## Decision
 
-- **The headline is today in one line:** the greeting, how many things wait, and the first of them as a short phrase:
-  "Good evening. 6 things wait on you, starting with the changes to company facts." One item reads "One thing waits on
-  you: …"; none reads "Nothing waits on you." The phrase comes from the item's kind and saved title (`needTopic`), as
-  the item's own sentence does (`needVoice`).
+- **The headline is today in one line:** the greeting and how many things need the owner: "Good evening. 6 things
+  need you." One item reads "One thing needs you."; none reads "Nothing needs you right now." The first item is not
+  repeated in the headline: the "Your one thing today" card directly under it already says it. (An earlier draft named
+  the first item in the headline; the owner found it too long.)
 - **The line under it is facts:** who is working now (or "Nobody is working right now"), how many tasks are queued
   (left out at zero), and the lead number's last count with its week ("Visit the site: 12 in the week of Oct 19"),
   with up or down only while the numbers are current.

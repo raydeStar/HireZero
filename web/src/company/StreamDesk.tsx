@@ -1,10 +1,10 @@
 import { useState, type CSSProperties } from "react";
-import { ArrowRight, Check, Clock, LayoutDashboard, Plus } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Clock, LayoutDashboard, Plus } from "lucide-react";
 import type { Employee, Event, Snapshot, Work } from "./api";
 import { workGroups, workState, workTitle, type Need } from "./Cockpit";
 import type { ConversationDraft } from "./CompanyConversation";
 import { DeskBusinessPanel } from "./NumbersPanel";
-import { deskBusiness, splitNeeds, waitingDays } from "./deskBusiness";
+import { deskBusiness, isDecision, splitNeeds, waitingDays } from "./deskBusiness";
 import { deskThread, doneSince } from "./deskFacts";
 import { EmployeeAvatar } from "./EmployeeAvatar";
 import { roleName } from "./labels";
@@ -15,7 +15,7 @@ import { leadEmployee } from "./TeamNote";
 import { AskCard } from "./AskCard";
 import { GoalsPanel } from "./Goals";
 import { useNow } from "./time";
-import { deskFactsLine, deskHeadline, employeeLabel, needTopic, needVoice } from "./voice";
+import { deskFactsLine, deskHeadline, employeeLabel, needVoice } from "./voice";
 import { deskGoal, homeActions, homeCards, noteLines, roleIdentity } from "../roles/company";
 
 function greeting(now: number) {
@@ -85,7 +85,7 @@ export function StreamDesk({
   const lead = leadEmployee(snapshot)!;
   const [who, setWho] = useState("");
   const [message, setMessage] = useState("");
-  const [showOlder, setShowOlder] = useState(false);
+  const [showReading, setShowReading] = useState(false);
   const [markError, setMarkError] = useState("");
   // What "Not today" hid in this visit, so it can be brought straight back.
   const [hidden, setHidden] = useState<{ need: Need; version: number }[]>([]);
@@ -99,18 +99,19 @@ export function StreamDesk({
   );
   const done = doneSince(snapshot, now);
   const touched = (need: Need) => (need.taskId ? d.taskTimes?.[need.taskId]?.updated : undefined);
-  const queue = splitNeeds(waiting, touched, now);
+  const queue = splitNeeds(waiting);
+  const decisions = queue.lead ? queue.after.length + 1 : 0;
   const business = deskBusiness(snapshot, now, lead.id);
   const numbersOf = business && d.employees.find((e) => e.id === business.employeeId);
   const headline = business?.numbers[0];
 
-  // Today in one line (docs/adr/0206-today-in-one-line.md): how much waits and what comes first, then the facts
-  // under it. Whether the numbers are up to date is said in the numbers panel, next to the way to add them.
+  // Today in one line (docs/adr/0206-today-in-one-line.md): how many decisions wait (docs/adr/0208), with a way
+  // straight to them, then the facts under it. Whether the numbers are up to date is said in the numbers panel, next to the way to add them.
   const needsLine = needsError
     ? "I couldn't check what needs you."
     : needsLoading && !waiting.length
       ? "Checking what needs you…"
-      : deskHeadline(waiting.length, queue.lead ? needTopic(queue.lead) : undefined);
+      : deskHeadline(decisions, queue.reading.length);
   const factsLine = deskFactsLine({
     working: active.filter((e) => running.some((t) => t.employeeId === e.id)).map((e) => label(e).lead),
     queued: queued.length,
@@ -189,7 +190,8 @@ export function StreamDesk({
     return hue === undefined ? undefined : ({ "--hz-hue": String(hue) } as CSSProperties);
   };
 
-  function item(need: Need, first: boolean) {
+  // `place` is the decision's place in the desk's count ("1 of 2"); reads and close-outs have none.
+  function item(need: Need, first: boolean, place?: string) {
     const employee = d.employees.find((e) => e.id === need.employeeId);
     const plan = need.kind === "sealed-plan" ? plans.find((p) => p.id === need.targetId) : undefined;
     if (plan) return <PlanCard key={need.key} hero={first} snapshot={snapshot} plan={plan} busy={busy} run={run} />;
@@ -213,7 +215,7 @@ export function StreamDesk({
       return (
         <article className="hz-lead" key={need.key} style={hueOf(employee)} aria-label="Most important now">
           <header className="hz-lead-strip">
-            <span className="hz-eyebrow">Your one thing today</span>
+            <span className="hz-eyebrow">{place ? `Decision ${place}` : "Your one thing today"}</span>
             {at && <span>{waited ? `Asked ${dayLabel(at)} · waiting ${dayCount(waited)}` : "Asked today"}</span>}
           </header>
           <div className="hz-lead-body">
@@ -262,7 +264,7 @@ export function StreamDesk({
         {face}
         <button className="hz-item-text" onClick={() => onOpenNeed(need)}>
           {voice.say}
-          {when && <small>{when}</small>}
+          {(place || when) && <small>{[place && `Decision ${place}`, when].filter(Boolean).join(" · ")}</small>}
         </button>
         <button className="hz-button" onClick={() => onOpenNeed(need)}>
           {voice.open}
@@ -277,7 +279,7 @@ export function StreamDesk({
     const mine = (t: Work) => t.employeeId === employee.id;
     const doing = running.filter((t) => mine(t) && t.kind !== "conversation")[0];
     const next = queued.filter(mine);
-    const asks = waiting.filter((n) => n.employeeId === employee.id).length;
+    const asks = waiting.filter((n) => n.employeeId === employee.id && isDecision(n)).length;
     const [tone, state, words] = doing
       ? [
           "on",
@@ -321,12 +323,18 @@ export function StreamDesk({
     );
   }
 
-  const reads = queue.older.filter((n) => n.kind === "review").length;
-  const olderDays = queue.older.flatMap((n) => (touched(n) ? [Date.parse(touched(n)!)] : [])).sort((a, b) => a - b);
-  const olderSpan =
-    olderDays.length > 1
-      ? ` from ${dayLabel(new Date(olderDays[0]!).toISOString())} to ${dayLabel(new Date(olderDays.at(-1)!).toISOString())}`
+  const reads = queue.reading.filter((n) => n.kind === "review").length;
+  const readingDays = queue.reading.flatMap((n) => (touched(n) ? [Date.parse(touched(n)!)] : [])).sort((a, b) => a - b);
+  const readingSpan =
+    readingDays.length > 1
+      ? ` from ${dayLabel(new Date(readingDays[0]!).toISOString())} to ${dayLabel(new Date(readingDays.at(-1)!).toISOString())}`
       : "";
+  // The headline's "See them": straight to the decisions it counted.
+  function seeDecisions() {
+    const list = document.getElementById("hz-decisions");
+    list?.scrollIntoView({ behavior: "smooth", block: "start" });
+    list?.focus({ preventScroll: true });
+  }
   const working = active.filter((e) => running.some((t) => t.employeeId === e.id)).length;
   // Only what is still hidden: an item that came back on its own is in the queue again.
   const back = hidden.filter((h) => !waiting.some((n) => n.key === h.need.key));
@@ -339,6 +347,11 @@ export function StreamDesk({
         </p>
         <h2 className="hz-display">
           {greeting(now)}. {needsLine}
+          {decisions > 0 && !needsError && (
+            <button className="hz-button hz-see-decisions" onClick={seeDecisions}>
+              See {decisions === 1 ? "it" : "them"} <ArrowDown size={16} aria-hidden="true" />
+            </button>
+          )}
         </h2>
         {needsError ? (
           <p className="hz-muted" role="status">
@@ -380,7 +393,45 @@ export function StreamDesk({
         />
       )}
 
-      {queue.lead && item(queue.lead, true)}
+      {(queue.lead || snoozed > 0 || back.length > 0) && (
+        <div id="hz-decisions" className="hz-decisions" tabIndex={-1} aria-label="Decisions waiting on you">
+          {decisions > 0 && (
+            <header className="hz-decisions-head">
+              <h3>{decisions === 1 ? "1 decision" : `${decisions} decisions`}</h3>
+              {decisions > 1 && <span className="hz-meta">Most important first</span>}
+            </header>
+          )}
+          {queue.lead && item(queue.lead, true, `1 of ${decisions}`)}
+          {(queue.after.length > 0 || snoozed > 0 || back.length > 0) && (
+            <section className="hz-panel" aria-label={queue.after.length ? "More decisions" : "Hidden for now"}>
+              {!queue.after.length && (
+                <header className="hz-panel-head">
+                  <h3>Hidden for now</h3>
+                </header>
+              )}
+              {queue.after.map((need, i) => item(need, false, `${i + 2} of ${decisions}`))}
+              {back.map((entry) => (
+                <div className="hz-older" key={entry.need.key}>
+                  <p>
+                    <b>Hidden until tomorrow:</b> {needVoice(entry.need).say}
+                  </p>
+                  <button className="hz-button" disabled={busy} onClick={() => void bringBack(entry)}>
+                    Bring it back
+                  </button>
+                </div>
+              ))}
+              {snoozed > back.length && (
+                <p className="hz-panel-note">
+                  {snoozed - back.length === 1
+                    ? "1 more item is hidden until a later day."
+                    : `${snoozed - back.length} more items are hidden until a later day.`}{" "}
+                  It returns on its day.
+                </p>
+              )}
+            </section>
+          )}
+        </div>
+      )}
 
       <section className="hz-panel hz-team" aria-label="Your team">
         <header className="hz-panel-head">
@@ -395,45 +446,22 @@ export function StreamDesk({
         </p>
       </section>
 
-      {(queue.after.length > 0 || queue.older.length > 0 || snoozed > 0 || back.length > 0) && (
-        <section className="hz-panel" aria-label="Also waiting">
+      {queue.reading.length > 0 && (
+        <section className="hz-panel" aria-label="To read and close out">
           <header className="hz-panel-head">
-            <h3>After that</h3>
-            <span className="hz-meta">
-              {queue.after.length ? `${queue.after.length} more` : "Nothing else needs a decision"}
-            </span>
+            <h3>To read and close out</h3>
+            <span className="hz-meta">No decision needed</span>
           </header>
-          {queue.after.map((need) => item(need, false))}
-          {queue.older.length > 0 && (
-            <div className="hz-older">
-              <p>
-                <b>{queue.older.length === 1 ? "1 older item" : `${queue.older.length} older items`}</b>
-                {olderSpan}: {reads} to read, {queue.older.length - reads} to close out.
-              </p>
-              <button className="hz-button" aria-expanded={showOlder} onClick={() => setShowOlder(!showOlder)}>
-                {showOlder ? "Hide them" : "See them"}
-              </button>
-            </div>
-          )}
-          {showOlder && queue.older.map((need) => item(need, false))}
-          {back.map((entry) => (
-            <div className="hz-older" key={entry.need.key}>
-              <p>
-                <b>Hidden until tomorrow:</b> {needVoice(entry.need).say}
-              </p>
-              <button className="hz-button" disabled={busy} onClick={() => void bringBack(entry)}>
-                Bring it back
-              </button>
-            </div>
-          ))}
-          {snoozed > back.length && (
-            <p className="hz-panel-note">
-              {snoozed - back.length === 1
-                ? "1 more item is hidden until a later day."
-                : `${snoozed - back.length} more items are hidden until a later day.`}{" "}
-              It returns on its day.
+          <div className="hz-older">
+            <p>
+              <b>{queue.reading.length === 1 ? "1 item" : `${queue.reading.length} items`}</b>
+              {readingSpan}: {reads} to read, {queue.reading.length - reads} to close out.
             </p>
-          )}
+            <button className="hz-button" aria-expanded={showReading} onClick={() => setShowReading(!showReading)}>
+              {showReading ? "Hide them" : "See them"}
+            </button>
+          </div>
+          {showReading && queue.reading.map((need) => item(need, false))}
         </section>
       )}
 

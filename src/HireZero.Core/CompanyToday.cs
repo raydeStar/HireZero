@@ -152,8 +152,7 @@ public sealed partial class CompanyStore
                         new(
                             "schedule",
                             "Recurring work: " + schedule.Definition.Name,
-                            schedule.ReviewCurrent == false
-                                    ? "The approved scope or permission changed. Review a new schedule before its remaining runs."
+                            schedule.ReviewCurrent == false ? ScheduleChangeDetail(schedule.ReviewChanges)
                                 : schedule.State == "draft"
                                     ? "Review the schedule, scope and remaining allowance before authorizing."
                                 : schedule.Reason
@@ -523,4 +522,17 @@ public sealed partial class CompanyStore
 
     private string WorkName(string roleId, string skill) =>
         _roles.FirstOrDefault(r => r.Id == roleId)?.WorkName(skill) ?? skill;
+
+    // The owner's line for recurring work that no longer matches its approval: what changed, when it is known.
+    private static string ScheduleChangeDetail(string[]? changes)
+    {
+        const string next = " Review a new schedule before its remaining runs.";
+        var blocked = changes?.FirstOrDefault(c => c.StartsWith("blocked: ", StringComparison.Ordinal));
+        if (blocked is not null)
+            return "It changed and can't run as approved: " + blocked["blocked: ".Length..].TrimEnd('.') + "." + next;
+        if (changes is not { Length: > 0 })
+            return "Something it was approved with changed, and HireZero can't tell which part." + next;
+        var list = changes.Length == 1 ? changes[0] : string.Join(", ", changes[..^1]) + " and " + changes[^1];
+        return "Changed since you approved it: " + list + "." + next;
+    }
 }

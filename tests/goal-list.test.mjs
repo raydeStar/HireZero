@@ -18,7 +18,7 @@ vm.runInNewContext(
   }).outputText,
   { exports },
 );
-const { rankedGoals, goalPlaces, goalLimit } = exports;
+const { rankedGoals, goalPlaces, goalLimit, suggestedGoal } = exports;
 const same = (actual, expected) =>
   assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected);
 
@@ -46,11 +46,21 @@ same(
 );
 same(rankedGoals(undefined), { active: [], closed: [] });
 
-same(goalPlaces(0), [{ value: "1", label: "1 · most important" }]);
+same(goalPlaces(0), [{ value: "1", label: "Top priority" }]);
 same(
   goalPlaces(2).map((p) => p.label),
-  ["1 · most important", "2", "3 · last"],
+  ["Top priority", "Second", "Third (last)"],
 );
+same(
+  suggestedGoal(
+    "Grow the number of new people each week who use it for a real task.  More real use will show whether it works.",
+  ),
+  {
+    title: "Grow the number of new people each week who use it for a real task",
+    why: "More real use will show whether it works.",
+  },
+);
+same(suggestedGoal("Ten sign-ups a week"), { title: "Ten sign-ups a week" });
 assert.equal(goalLimit, 5);
 
 console.log("goal list checks passed");

@@ -106,6 +106,13 @@ public sealed record CompanySchedule(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     )]
     public bool? ReviewCurrent { get; init; }
+
+    // When the review is not current: what no longer matches the approval, in the owner's words ("the employee's
+    // notes"), or why it cannot be rebuilt at all. Read-time only, like ReviewCurrent.
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    )]
+    public string[]? ReviewChanges { get; init; }
 }
 
 public sealed record CompanyScheduleRun(
@@ -259,14 +266,64 @@ public sealed partial class CompanyStore
             id
         );
 
-    private CompanySchedule ScheduleReviewStatus(StoreConnection db, CompanySchedule schedule) =>
-        schedule with
+    private CompanySchedule ScheduleReviewStatus(StoreConnection db, CompanySchedule schedule)
+    {
+        var current =
+            schedule.State is "completed" or "canceled" ? (bool?)null
+            : schedule.State == "active" ? ScheduleAuthorityCurrent(db, schedule)
+            : ScheduleScopeCurrent(db, schedule);
+        return schedule with
         {
-            ReviewCurrent =
-                schedule.State is "completed" or "canceled" ? null
-                : schedule.State == "active" ? ScheduleAuthorityCurrent(db, schedule)
-                : ScheduleScopeCurrent(db, schedule),
+            ReviewCurrent = current,
+            ReviewChanges = current == false ? ScheduleChanges(db, schedule) : null,
         };
+    }
+
+    // What differs between the approved authority and the one the schedule would get now, part by part. An empty
+    // list means the approval no longer matches in a way these parts do not show.
+    private string[] ScheduleChanges(StoreConnection db, CompanySchedule schedule)
+    {
+        var changes = new List<string>();
+        if (
+            schedule.State == "active"
+            && (
+                schedule.ApprovedBy is null
+                || Find<CompanyMember>(db, schedule.ApprovedBy) is not { State: "active", Role: CompanyRoles.Owner }
+            )
+        )
+            changes.Add("the owner who approved it");
+        CompanyScheduleAuthority now;
+        try
+        {
+            now = ScheduleAuthority(db, schedule.Definition, existing: true, schedule.Authority.Policy);
+        }
+        catch (WorkspaceException failure)
+        {
+            return [.. changes, "blocked: " + failure.Message];
+        }
+        var was = schedule.Authority;
+        void Differs(object? before, object? after, string words)
+        {
+            if (CompanyJson.Digest(new { v = before }) != CompanyJson.Digest(new { v = after }))
+                changes.Add(words);
+        }
+        Differs(was.Context.CompanyFacts, now.Context.CompanyFacts, "the company facts");
+        Differs(was.Context.DepartmentFacts, now.Context.DepartmentFacts, "the department context");
+        Differs(was.Context.Notes, now.Context.Notes, "the employee's notes");
+        Differs(was.Context.Responsibility, now.Context.Responsibility, "the employee's role");
+        Differs(was.Context.Instructions, now.Context.Instructions, "the employee's built-in instructions");
+        Differs(was.Context.SourceUrls, now.Context.SourceUrls, "the pages it checks");
+        Differs(was.Context.SelectedResults, now.Context.SelectedResults, "the results it works from");
+        Differs(was.Route, now.Route, "the AI model it uses");
+        Differs(was.RuntimeIdentity, now.RuntimeIdentity, "the AI runtime version");
+        Differs(was.Policy, now.Policy, "its run limits");
+        Differs(was.Terms, now.Terms, "the model's prices");
+        Differs(was.Script, now.Script, "the saved script");
+        Differs(was.Browser, now.Browser, "the website job");
+        if (changes.Count == 0)
+            Differs(was.ContextDigest, now.ContextDigest, "the employee's setup");
+        return [.. changes];
+    }
 
     private void SaveSchedule(StoreConnection db, CompanySchedule s) =>
         Save(db, s, s.Id, employee: s.Definition.EmployeeId, state: s.State, version: s.Version);

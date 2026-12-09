@@ -13,10 +13,20 @@ export function rankedGoals(goals: Goal[] = []) {
   };
 }
 
-// The places a new goal can take: "1 · most important" down to "last".
+const placeNames = ["Top priority", "Second", "Third", "Fourth", "Fifth"];
+
+// The places a new goal can take, in words: "Top priority", "Second", … with the last one marked.
 export function goalPlaces(count: number) {
   return Array.from({ length: count + 1 }, (_, i) => ({
     value: String(i + 1),
-    label: i === 0 ? "1 · most important" : i === count ? `${i + 1} · last` : String(i + 1),
+    label: i > 0 && i === count ? `${placeNames[i] ?? i + 1} (last)` : (placeNames[i] ?? String(i + 1)),
   }));
+}
+
+// A role's suggested goal, split into a short title (its first sentence) and the reason after it, if any.
+export function suggestedGoal(text: string) {
+  const words = text.trim().replace(/\s+/g, " ");
+  const split = words.match(/^(.+?[.!?])\s+(.+)$/);
+  const title = (split ? split[1] : words).replace(/[.!]+$/, "");
+  return { title, why: split?.[2] };
 }

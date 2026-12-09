@@ -22,8 +22,11 @@ the Home overview of [ADR 0199](0199-the-stream-desk-and-item-reader.md).
   when the work is prepared; changing the order never invalidates prepared work. Goals are direction, never
   permission: they start, queue, approve and spend nothing.
 - **The desk shows them first**, under the headline: numbered rows with move up, move down, reword, mark reached and
-  drop, and "Add a goal". Earlier goals fold into one line with "Bring it back". While the list is empty, a role's own
-  goal (Marketing's goal ladder, through the existing `deskGoal` slot) is offered as "Make it goal 1". The goal line
+  drop, and "Add a goal"; the first row is tagged "Top priority". The owner never has to know that "1" means most
+  important: buttons and choices say "top goal", "Top priority", "Second" and so on. Earlier goals fold into one line
+  with "Bring it back". While the list is empty, a role's own goal (Marketing's goal ladder, through the existing
+  `deskGoal` slot) is offered under "Suggested by Marketing": its first sentence as the goal, the rest behind "Why this
+  goal", and "Make it my top goal" or "Not now" (remembered in the browser until the role's goal changes). The goal line
   and its "Open the goal" button leave the numbers panel.
 
 ### New goal is a dialog

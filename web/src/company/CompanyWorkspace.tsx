@@ -21,6 +21,7 @@ import { hireable, homeActions, homeCards, onboardingFlow, panels, type HomeCard
 import { MemberAccess, useMemberAccess } from "./MemberAccess";
 import { command, type Snapshot, type Employee, type ThreadDetail, type Event, type TaskSpec, type Work } from "./api";
 import { Cockpit, useNeeds, workGroups, workState, type Need } from "./Cockpit";
+import { isDecision } from "./deskBusiness";
 import { optionalDraftReview } from "./readyDrafts";
 import { WorkBoard, WorkWindow } from "./Work";
 import { EmployeeMenu, type EmployeeDestination } from "./EmployeeMenu";
@@ -749,6 +750,8 @@ function CompanyWorkspaceContent({
     guide = d.employees.find((e) => e.id === dept?.guide),
     deptRole = d.roles.find((r) => r.id === guide?.roleId);
   const attentionCount = needs.filter((need) => !optionalDraftReview(snapshot, need)).length;
+  // The desk counts decisions only (docs/adr/0208-the-desk-counts-decisions.md).
+  const deskDecisions = needs.filter(isDecision).length;
   const readyCount = needs.filter(
     (need) => optionalDraftReview(snapshot, need) && !dismissed.includes(need.key),
   ).length;
@@ -1167,7 +1170,7 @@ function CompanyWorkspaceContent({
           <span className="co-person-text">
             <b>Desk</b>
           </span>
-          {!needsError && needs.length > 0 && <span className="hz-nav-count">{needs.length}</span>}
+          {!needsError && deskDecisions > 0 && <span className="hz-nav-count">{deskDecisions}</span>}
         </button>
         <div className="co-team-label">
           <h3>Your team</h3>

@@ -29,12 +29,20 @@ export function needVoice(need: VoiceNeed): Voice {
   switch (need.kind) {
     case "schedule": {
       const name = need.title.replace(/^Recurring work: /, "");
-      if (/changed/i.test(need.detail))
+      if (/changed/i.test(need.detail)) {
+        // What changed is named by the server when it can tell (docs/adr/0208-the-desk-counts-decisions.md).
+        const known = need.detail.match(/^Changed since you approved it: (.+?)\. Review/);
+        const blocked = need.detail.match(/^It changed and can't run as approved: (.+?)\. Review/);
         return {
           say: `My recurring work stopped: ${lower(name)}. Want me to start again?`,
-          more: "Something I was approved to work from changed, so I paused instead of guessing.",
+          more: known
+            ? `What changed since you approved it: ${known[1].replace(/the employee's /g, "my ")}. I paused instead of guessing.`
+            : blocked
+              ? `It changed and can't run as approved: ${blocked[1]}.`
+              : "Something it was approved with changed, but HireZero can't tell which part. I paused instead of guessing.",
           open: "Review and restart",
         };
+      }
       if (/before authorizing/i.test(need.detail))
         return {
           say: `I set up recurring work: ${lower(name)}. Can you check it before I start?`,
@@ -128,70 +136,11 @@ export function employeeLabel(name: string, role: string): { lead: string; also?
   return !role ? { lead: name } : same || !name.trim() ? { lead: role } : { lead: role, also: name };
 }
 
-const unquote = (text: string) => text.trim().replace(/[.?!]+$/, "");
-
-// The waiting item as a short noun phrase, for the desk's one-line headline ("…, starting with the changes to company
-// facts."). Names come from the saved title, as in needVoice.
-export function needTopic(need: VoiceNeed): string {
-  const what = unquote(subject(need.title));
-  switch (need.kind) {
-    case "schedule":
-      return `the recurring work "${unquote(need.title.replace(/^Recurring work: /, ""))}"`;
-    case "knowledge": {
-      const changes = what.match(/^review proposed changes to (.+)$/);
-      if (changes) return `the changes to ${changes[1]}`;
-      const approve = what.match(/^approve (.+)$/);
-      return approve ? `the draft of ${approve[1]}` : what;
-    }
-    case "completion":
-      return `closing out ${lower(what)}`;
-    case "review":
-      return /^\d+ drafts/.test(need.detail) ? `picking a draft of ${lower(what)}` : `reading ${lower(what)}`;
-    case "authorization": {
-      if (/expired/i.test(need.detail)) return "an approval that expired";
-      return `approving ${lower(what.replace(/^authorize /, ""))}`;
-    }
-    case "handoff":
-      return `approving ${lower(what)}`;
-    case "revision":
-      return `the revision of ${lower(what)}`;
-    case "execution":
-      return /unknown/i.test(need.detail)
-        ? `checking the run of ${lower(what)}`
-        : `approving the run of ${lower(what)}`;
-    case "publication":
-      return `publishing ${lower(what)}`;
-    case "unknown":
-      return `checking what happened to ${lower(what)}`;
-    case "connection":
-      return `connecting ${unquote(need.title.replace(/^Connect /, "").replace(/ · asked by .+$/, ""))}`;
-    case "onboarding":
-      return "finishing onboarding";
-    // "May I make the site easier to find?" → "a request to make the site easier to find".
-    case "ask": {
-      const may = what.match(/^(?:may|can|shall|could) I (.+)$/i);
-      return may ? `a request to ${may[1]}` : `a request: ${what}`;
-    }
-    case "plan":
-    case "sealed-plan":
-      return `the plan "${what}"`;
-    case "memory":
-      return "a note for the company's memory";
-    case "business-freshness":
-      return "checking your business brief";
-    case "meeting":
-      return `the meeting "${what}"`;
-    default:
-      return what;
-  }
-}
-
-// The desk's headline: how much waits and which item comes first. "6 things wait on you, starting with the changes
-// to company facts."
-export function deskHeadline(count: number, topic?: string) {
-  if (!count) return "Nothing waits on you.";
-  if (!topic) return count === 1 ? "One thing waits on you." : `${count} things wait on you.`;
-  return count === 1 ? `One thing waits on you: ${topic}.` : `${count} things wait on you, starting with ${topic}.`;
+// The desk's headline: how many decisions wait on the owner (docs/adr/0208-the-desk-counts-decisions.md). Results to
+// read and tasks to close out are not counted; they have their own panel.
+export function deskHeadline(decisions: number, other = 0) {
+  if (decisions) return decisions === 1 ? "One decision needs you." : `${decisions} decisions need you.`;
+  return other ? "No decisions need you." : "Nothing needs you right now.";
 }
 
 // The facts under the headline: who is working, how much is queued, and the last count of the lead number.

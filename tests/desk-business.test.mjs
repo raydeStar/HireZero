@@ -20,8 +20,14 @@ vm.runInNewContext(
   }).outputText,
   { exports },
 );
-const { deskBusiness, splitNeeds, waitingDays, mondayOf, addWeeks, statsCharts } =
-  exports;
+const {
+  deskBusiness,
+  splitNeeds,
+  waitingDays,
+  mondayOf,
+  addWeeks,
+  statsCharts,
+} = exports;
 const same = (actual, expected, message) =>
   assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected, message);
 
@@ -95,9 +101,7 @@ const company = (readings, extra = {}) => ({
 // One week recorded long ago: the numbers come from whoever recorded them, not from whoever was asked for first.
 // The ladder's first recorded step leads, the step after it follows, and every other week is a gap.
 const stale = deskBusiness(
-  company([
-    reading("2026-10-19", { "Visit the site": 12 }, daysAgo(36.5)),
-  ]),
+  company([reading("2026-10-19", { "Visit the site": 12 }, daysAgo(36.5))]),
   now,
   "d1",
 );
@@ -235,29 +239,55 @@ same(
   ["Drafts approved", "Visit the site"],
 );
 
-// The queue: a decision leads, reads and close-outs untouched for over a week fold away, and nothing is dropped.
+// The queue: decisions lead, in arrival order; reads, close-outs and chores are kept apart, and nothing is dropped.
 const at = daysAgo;
 const needs = [
-  { key: "a", kind: "review", when: at(40) },
-  { key: "b", kind: "knowledge", when: at(37) },
-  { key: "c", kind: "completion", when: at(4) },
-  { key: "d", kind: "completion", when: at(9) },
-  { key: "e", kind: "schedule" },
+  { key: "a", kind: "review", detail: "A result waits for your review." },
+  { key: "b", kind: "knowledge", detail: "" },
+  { key: "c", kind: "completion", detail: "An approved result is ready." },
+  {
+    key: "d",
+    kind: "review",
+    detail: "3 drafts wait for review. Approve the copy you want to use.",
+  },
+  { key: "e", kind: "schedule", detail: "" },
+  {
+    key: "f",
+    kind: "authorization",
+    detail: "This preparation expired without running.",
+  },
+  {
+    key: "g",
+    kind: "business-freshness",
+    detail: "A source changed or could not be checked.",
+  },
+  {
+    key: "h",
+    kind: "business-freshness",
+    detail: "Work using the business brief is paused.",
+  },
 ];
-const queue = splitNeeds(needs, (n) => n.when, now);
-assert.equal(queue.lead.key, "b", "an old decision still leads");
+const queue = splitNeeds(needs);
+assert.equal(queue.lead.key, "b");
 same(
   queue.after.map((n) => n.key),
-  ["c", "e"],
+  ["d", "e", "h"],
 );
 same(
-  queue.older.map((n) => n.key),
-  ["a", "d"],
+  queue.reading.map((n) => n.key),
+  ["a", "c", "f", "g"],
 );
-const onlyOld = splitNeeds(needs.slice(0, 1), (n) => n.when, now);
-assert.equal(onlyOld.lead.key, "a", "the only item leads, however old");
-same(onlyOld.older, []);
-assert.equal(splitNeeds([], () => undefined, now).lead, undefined);
+const onlyReads = splitNeeds(needs.slice(0, 1));
+assert.equal(
+  onlyReads.lead,
+  undefined,
+  "a result to read never leads as a decision",
+);
+same(
+  onlyReads.reading.map((n) => n.key),
+  ["a"],
+);
+assert.equal(splitNeeds([]).lead, undefined);
 
 assert.equal(waitingDays(at(3), now), 3);
 assert.equal(waitingDays(undefined, now), undefined);

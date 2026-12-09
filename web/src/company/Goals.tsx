@@ -3,9 +3,27 @@ import { ArrowDown, ArrowUp, Check, Pencil, Plus, X } from "lucide-react";
 import type { Employee, Goal, Snapshot, Work } from "./api";
 import { Modal } from "./Modal";
 import { GoalStart, goalStartDraft } from "./GoalStart";
-import { goalLimit, goalPlaces, rankedGoals } from "./goalList";
+import { goalLimit, goalPlaces, rankedGoals, suggestedGoal } from "./goalList";
 
 type Run = (action: string, fields: Record<string, unknown>) => Promise<unknown>;
+
+// "Not now" on a role's suggested goal is remembered in this browser until the role's goal changes.
+const dismissKey = "hirezero.goalSuggestion.dismissed";
+function dismissedSuggestion() {
+  try {
+    return localStorage.getItem(dismissKey) ?? "";
+  } catch {
+    return "";
+  }
+}
+function dismissSuggestion(text: string) {
+  try {
+    localStorage.setItem(dismissKey, text);
+  } catch {
+    // Private mode: the suggestion is hidden until the page reloads.
+  }
+  return text;
+}
 
 // Your goals (docs/adr/0207-ranked-goals.md): the owner's goals, ranked, at the top of the desk. Moving one changes
 // what every employee aims at first. Nothing here starts, queues or approves work.
@@ -30,6 +48,8 @@ export function GoalsPanel({
   const [words, setWords] = useState("");
   const [showClosed, setShowClosed] = useState(false);
   const full = active.length >= goalLimit;
+  const [dismissed, setDismissed] = useState(dismissedSuggestion);
+  const offer = suggestion && suggestion.text !== dismissed ? suggestedGoal(suggestion.text) : undefined;
 
   async function save(goal: Goal) {
     if (words.trim() && words.trim() !== goal.text)
@@ -44,8 +64,8 @@ export function GoalsPanel({
           <h3>Your goals</h3>
           <p className="hz-meta">
             {active.length
-              ? "Your team works on goal 1 first, then 2, and so on. Move a goal to change that."
-              : "Tell your team what matters most. They aim their work at goal 1 first."}
+              ? "Your team works on the top one first, then down the list. Move a goal to change that."
+              : "Tell your team what matters most. They work on your top goal first."}
           </p>
         </div>
         {canManage && (
@@ -61,21 +81,31 @@ export function GoalsPanel({
       </header>
       {!active.length && (
         <div className="hz-goals-empty">
-          {suggestion ? (
-            <>
-              <p>
-                <span className="hz-meta">{suggestion.who}’s goal ladder already aims at:</span> {suggestion.text}
-              </p>
-              {canManage && (
-                <button
-                  className="hz-button hz-button-strong"
-                  disabled={busy}
-                  onClick={() => void run("goal.add", { body: suggestion.text.slice(0, 200), name: "1" })}
-                >
-                  Make it goal 1
-                </button>
+          {offer ? (
+            <div className="hz-goal-suggest">
+              <p className="hz-eyebrow">Suggested by {suggestion!.who}</p>
+              <p className="hz-goal-suggest-title">{offer.title}</p>
+              {offer.why && (
+                <details className="hz-meta">
+                  <summary>Why this goal</summary>
+                  {offer.why}
+                </details>
               )}
-            </>
+              {canManage && (
+                <div className="hz-actions">
+                  <button
+                    className="hz-button hz-button-strong"
+                    disabled={busy}
+                    onClick={() => void run("goal.add", { body: offer.title.slice(0, 200), name: "1" })}
+                  >
+                    Make it my top goal
+                  </button>
+                  <button className="hz-button" onClick={() => setDismissed(dismissSuggestion(suggestion!.text))}>
+                    Not now
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <p className="hz-meta">No goals yet.</p>
           )}
@@ -85,7 +115,7 @@ export function GoalsPanel({
         <ol className="hz-goal-list">
           {active.map((goal, i) => (
             <li key={goal.id} className={i === 0 ? "hz-goal hz-goal-first" : "hz-goal"}>
-              <span className="hz-goal-rank" aria-label={`Goal ${i + 1}`}>
+              <span className="hz-goal-rank" aria-label={i === 0 ? "Top priority" : `Priority ${i + 1}`}>
                 {i + 1}
               </span>
               {editing === goal.id ? (
@@ -112,7 +142,10 @@ export function GoalsPanel({
                   </button>
                 </form>
               ) : (
-                <p className="hz-goal-text">{goal.text}</p>
+                <p className="hz-goal-text">
+                  {goal.text}
+                  {i === 0 && active.length > 1 && <span className="hz-goal-tag">Top priority</span>}
+                </p>
               )}
               {canManage && editing !== goal.id && (
                 <span className="hz-goal-tools">
@@ -315,7 +348,8 @@ export function NewGoalModal({
                 </label>
               )}
               <p className="hz-meta">
-                Your team aims its work at goal 1 first, then 2. Adding a goal starts nothing and spends nothing.
+                Your team works on the top goal first, then down the list. Adding a goal starts nothing and spends
+                nothing.
               </p>
               {full && (
                 <p className="hz-meta" role="alert">

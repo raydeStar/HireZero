@@ -5,7 +5,6 @@ import type { Chart, Reading, Snapshot } from "./api";
 
 const day = 24 * 60 * 60_000;
 // A read or a close-out untouched for this long is folded under "older items" instead of standing in the queue.
-export const oldItemDays = 7;
 
 export type DeskPoint = { week: string; value?: number };
 export type DeskNumber = {
@@ -135,19 +134,31 @@ export function waitingDays(at: string | undefined, now: number): number | undef
   return Number.isNaN(time) ? undefined : Math.max(0, Math.floor((now - time) / day));
 }
 
-// The desk's queue: one item leads, decisions follow, and reads or close-outs nobody touched for a week fold away
-// as "older items". Nothing is dropped: every item is in exactly one of the three, in the order it arrived.
-export function splitNeeds<T extends { kind: string }>(
-  needs: T[],
-  touched: (need: T) => string | undefined,
-  now: number,
-) {
-  const old = (need: T) =>
-    ["review", "completion"].includes(need.kind) && (waitingDays(touched(need), now) ?? 0) > oldItemDays;
-  const lead = needs.find((need) => !old(need)) ?? needs[0];
+// A decision is something only the owner can settle: approve or decline, pick one of several drafts, restart
+// recurring work, resolve paused or unknown work (docs/adr/0208-the-desk-counts-decisions.md). A single result to
+// read, a finished task to close out, a source to compare or an expired preparation to clear is not one.
+export function isDecision(need: { kind: string; detail: string }) {
+  switch (need.kind) {
+    case "completion":
+      return false;
+    case "review":
+      return /^\d+ drafts/.test(need.detail);
+    case "business-freshness":
+      return /paused/i.test(need.detail);
+    case "authorization":
+      return !/expired/i.test(need.detail);
+    default:
+      return true;
+  }
+}
+
+// The desk's queue: the first decision leads, the other decisions follow, and everything else is to read or close
+// out. Nothing is dropped: every item is in exactly one of the three, in the order it arrived.
+export function splitNeeds<T extends { kind: string; detail: string }>(needs: T[]) {
+  const decisions = needs.filter(isDecision);
   return {
-    lead,
-    after: needs.filter((need) => need !== lead && !old(need)),
-    older: needs.filter((need) => need !== lead && old(need)),
+    lead: decisions[0] as T | undefined,
+    after: decisions.slice(1),
+    reading: needs.filter((need) => !isDecision(need)),
   };
 }

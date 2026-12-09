@@ -720,7 +720,9 @@
     max-height: 25vh;
   }
 }
-@media (max-width: 680px) {
+/* The phone layout: one column with the navigation as a bottom bar. It switches at the same width as the shell's
+   bottom bar (shell.css, 760px); between 681px and 760px the 900px rule's two columns put the page in a 0px column. */
+@media (max-width: 760px) {
   .co-workspace {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) 60px;
@@ -735,6 +737,8 @@
     left: 0;
     top: 64px;
   }
+}
+@media (max-width: 680px) {
   .co-owner-label {
     display: none;
   }

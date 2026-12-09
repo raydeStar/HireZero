@@ -20,7 +20,8 @@ public sealed partial class CompanyScheduleTests
         var detail = store.ScheduleDetail(approved.Id);
         Assert.False(listed.ReviewCurrent);
         Assert.False(detail.Schedule.ReviewCurrent);
-        Assert.Equal(approved, detail.Schedule with { ReviewCurrent = null });
+        Assert.Equal(new[] { "the employee's notes" }, detail.Schedule.ReviewChanges);
+        Assert.Equal(approved, detail.Schedule with { ReviewCurrent = null, ReviewChanges = null });
         Assert.Empty(detail.Runs);
         Assert.True(detail.Schedule.NextRunAt > _now);
         var need = Assert.Single(
@@ -29,7 +30,10 @@ public sealed partial class CompanyScheduleTests
         );
         Assert.Equal(approved.Id, need.TargetId);
         Assert.Equal(employee, need.EmployeeId);
-        Assert.Contains("changed", need.Detail);
+        Assert.Equal(
+            "Changed since you approved it: the employee's notes. Review a new schedule before its remaining runs.",
+            need.Detail
+        );
         Assert.Equal(audit, store.VerifyAudit());
         Assert.Null(store.ClaimDueSchedule());
 
@@ -71,6 +75,10 @@ public sealed partial class CompanyScheduleTests
         };
 
         Assert.False(updated.ScheduleDetail(active.Id).Schedule.ReviewCurrent);
+        Assert.Equal(
+            new[] { "the employee's built-in instructions" },
+            updated.ScheduleDetail(active.Id).Schedule.ReviewChanges
+        );
         Assert.Null(updated.ScheduleDetail(ended.Id).Schedule.ReviewCurrent);
         Assert.Equal(active.Digest, updated.ScheduleDetail(active.Id).Schedule.Digest);
         Assert.Equal(active.Version, updated.ScheduleDetail(active.Id).Schedule.Version);

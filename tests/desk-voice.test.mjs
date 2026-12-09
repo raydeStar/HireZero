@@ -19,8 +19,7 @@ vm.runInNewContext(
   }).outputText,
   { exports },
 );
-const { needVoice, employeeLabel, deskHeadline, needTopic, deskFactsLine } =
-  exports;
+const { needVoice, employeeLabel, deskHeadline, deskFactsLine } = exports;
 const same = (actual, expected, message) =>
   assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected, message);
 
@@ -38,6 +37,28 @@ assert.equal(
 );
 assert.equal(paused.open, "Review and restart");
 assert.doesNotMatch(paused.say + paused.more, /scope|authority|occurrence/i);
+assert.equal(
+  paused.more,
+  "Something it was approved with changed, but HireZero can't tell which part. I paused instead of guessing.",
+);
+const named = (detail) =>
+  needVoice({
+    kind: "schedule",
+    title: "Recurring work: Morning round",
+    detail,
+  }).more;
+assert.equal(
+  named(
+    "Changed since you approved it: the company facts and the employee's notes. Review a new schedule before its remaining runs.",
+  ),
+  "What changed since you approved it: the company facts and my notes. I paused instead of guessing.",
+);
+assert.equal(
+  named(
+    "It changed and can't run as approved: Approve company facts before scheduling employee work. Review a new schedule before its remaining runs.",
+  ),
+  "It changed and can't run as approved: Approve company facts before scheduling employee work.",
+);
 
 assert.equal(
   needVoice({
@@ -151,46 +172,11 @@ same(employeeLabel(" growth MARKETER ", "Growth marketer"), {
 });
 same(employeeLabel("Ada", ""), { lead: "Ada" });
 
-// Today in one line (docs/adr/0206-today-in-one-line.md): how much waits and what comes first.
-assert.equal(deskHeadline(0), "Nothing waits on you.");
-assert.equal(deskHeadline(4), "4 things wait on you.");
-assert.equal(
-  deskHeadline(1, "connecting Search Console"),
-  "One thing waits on you: connecting Search Console.",
-);
-assert.equal(
-  deskHeadline(
-    6,
-    needTopic({
-      kind: "knowledge",
-      title: "Marketing: review proposed changes to company facts",
-      detail: "",
-    }),
-  ),
-  "6 things wait on you, starting with the changes to company facts.",
-);
-
-// The lead item as a noun phrase, from its kind and saved title.
-const topic = (kind, title, detail = "") => needTopic({ kind, title, detail });
-assert.equal(
-  topic("ask", "May I make the fictional site easier to find in search?"),
-  "a request to make the fictional site easier to find in search",
-);
-assert.equal(topic("ask", "Tidy the site map"), "a request: Tidy the site map");
-assert.equal(topic("review", "Chip: Morning round"), "reading morning round");
-assert.equal(
-  topic("review", "Chip: Launch post", "3 drafts to compare"),
-  "picking a draft of launch post",
-);
-assert.equal(
-  topic("authorization", "Chip: authorize Weekly report"),
-  "approving weekly report",
-);
-assert.equal(
-  topic("connection", "Connect Search Console · asked by Marketing"),
-  "connecting Search Console",
-);
-assert.equal(topic("something-new", "Chip: Odd thing."), "Odd thing");
+// Today in one line (docs/adr/0208-the-desk-counts-decisions.md): how many decisions wait, and only decisions.
+assert.equal(deskHeadline(0), "Nothing needs you right now.");
+assert.equal(deskHeadline(0, 5), "No decisions need you.");
+assert.equal(deskHeadline(1, 5), "One decision needs you.");
+assert.equal(deskHeadline(2), "2 decisions need you.");
 
 // The facts under the headline: who works, what is queued, the lead number's last count.
 assert.equal(
